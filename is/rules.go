@@ -6,7 +6,9 @@
 package is
 
 import (
+	"mime"
 	"regexp"
+	"strings"
 	"unicode"
 
 	"github.com/asaskevich/govalidator"
@@ -130,6 +132,8 @@ var (
 	ErrOrigin = validation.NewError("validation_is_origin", "must be a valid origin")
 	// ErrEnvVar is the error that returns in case of an invalid environment variable name.
 	ErrEnvVar = validation.NewError("validation_is_env_var", "must be a valid environment variable name")
+	// ErrMIMEType is the error that returns in case of an invalid MIME type.
+	ErrMIMEType = validation.NewError("validation_is_mime_type", "must be a valid MIME type")
 )
 
 var (
@@ -256,6 +260,10 @@ var (
 	// EnvVar validates if a string is a valid POSIX environment variable name: ASCII letters, digits and
 	// underscores, not starting with a digit (e.g. "PATH", "_foo", "MY_VAR_1").
 	EnvVar = validation.NewStringRuleWithError(isEnvVar, ErrEnvVar)
+	// MIMEType validates if a string is a valid MIME type (media type), as used in a Content-Type header:
+	// type "/" subtype with optional parameters (e.g. "text/html", "application/vnd.api+json",
+	// "text/html; charset=utf-8"). It checks the syntax only, not whether the type is registered.
+	MIMEType = validation.NewStringRuleWithError(isMIMEType, ErrMIMEType)
 )
 
 var (
@@ -344,6 +352,18 @@ func isUUIDv7(value string) bool {
 
 func isEnvVar(value string) bool {
 	return reEnvVar.MatchString(value)
+}
+
+// isMIMEType reports whether value is a type/subtype media type with optional parameters (RFC 2045, RFC 7231).
+// mime.ParseMediaType alone is not enough: it also accepts a bare token such as "attachment" (it parses
+// Content-Disposition too), returns the media type together with an error for malformed parameters, and
+// trims surrounding whitespace.
+func isMIMEType(value string) bool {
+	if strings.TrimSpace(value) != value {
+		return false
+	}
+	mediaType, _, err := mime.ParseMediaType(value)
+	return err == nil && strings.Contains(mediaType, "/")
 }
 
 func isLatitude(value string) bool {

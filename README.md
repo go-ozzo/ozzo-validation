@@ -965,6 +965,7 @@ Below is the whole list of the rules provided by the `is` package:
 * `SSN`: validates if a string is a social security number (SSN)
 * `Semver`: validates if a string is a valid semantic version
 * `EnvVar`: validates if a string is a valid POSIX environment variable name (letters, digits and `_`, not starting with a digit)
+* `MIMEType`: validates if a string is a valid MIME type, with optional parameters (e.g. `text/html; charset=utf-8`)
 
 ## Credits
 

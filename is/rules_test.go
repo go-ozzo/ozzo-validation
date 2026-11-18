@@ -104,6 +104,16 @@ func TestAll(t *testing.T) {
 		{"EnvVar_mixed_case", EnvVar, "Go_Path", "$HOME", "must be a valid environment variable name"},
 		{"EnvVar_non_ascii", EnvVar, "VAR_X", "VARé", "must be a valid environment variable name"},
 		{"EnvVar_trailing_newline", EnvVar, "A1", "PATH\n", "must be a valid environment variable name"},
+		{"MIMEType", MIMEType, "text/html", "html", "must be a valid MIME type"},
+		{"MIMEType_suffix", MIMEType, "application/vnd.api+json", "text/", "must be a valid MIME type"},
+		{"MIMEType_param", MIMEType, "text/html; charset=utf-8", "/json", "must be a valid MIME type"},
+		{"MIMEType_quoted_param", MIMEType, "text/plain;charset=\"utf-8\"", "text html", "must be a valid MIME type"},
+		{"MIMEType_uppercase", MIMEType, "TEXT/HTML", "a/b/c", "must be a valid MIME type"},
+		{"MIMEType_wildcard", MIMEType, "*/*", "text/html; charset", "must be a valid MIME type"},
+		{"MIMEType_multi_param", MIMEType, "multipart/form-data; boundary=abc; charset=utf-8", "text/html;;", "must be a valid MIME type"},
+		{"MIMEType_leading_space", MIMEType, "image/png", " text/html", "must be a valid MIME type"},
+		{"MIMEType_trailing_space", MIMEType, "image/svg+xml", "text/html ", "must be a valid MIME type"},
+		{"MIMEType_bad_char", MIMEType, "application/x-www-form-urlencoded", "text/ht(ml", "must be a valid MIME type"},
 	}
 
 	for _, test := range tests {
