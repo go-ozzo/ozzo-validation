@@ -47,6 +47,7 @@ func TestAll(t *testing.T) {
 		{"Domain", Domain, "example-domain.com", "localhost", "must be a valid domain"},
 		{"Domain", Domain, "example-domain.com", strings.Repeat("a", 256), "must be a valid domain"},
 		{"Domain_max_length", Domain, domain255, domain255 + "a", "must be a valid domain"},
+		{"Domain_idn_punycode", Domain, "example.xn--p1ai", "example. xn--p1ai", "must be a valid domain"},
 		{"DNSName", DNSName, "example.com", "abc%", "must be a valid DNS name"},
 		{"Host", Host, "example.com", "abc%", "must be a valid IP address or DNS name"},
 		{"Port", Port, "123", "99999", "must be a valid port number"},
