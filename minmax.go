@@ -135,7 +135,8 @@ func (r ThresholdRule) Validate(value interface{}) error {
 		}
 
 	default:
-		return fmt.Errorf("type not supported: %v", rv.Type())
+		// %T, not rv.Type(): a nil threshold has no reflect type and rv.Type() would panic.
+		return fmt.Errorf("type not supported: %T", r.threshold)
 	}
 
 	return r.err.SetParams(map[string]interface{}{"threshold": r.threshold})

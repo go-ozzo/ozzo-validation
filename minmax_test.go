@@ -62,6 +62,9 @@ func TestMin(t *testing.T) {
 		{"t5.4", 1, false, 0, ""},
 		// nil value tests
 		{"t6.1", 1, false, nil, ""},
+		// nil threshold tests: used to panic in reflect.Value.Type on a zero Value
+		{"t7.1", nil, false, 1, "type not supported: <nil>"},
+		{"t7.2", nil, true, 1, "type not supported: <nil>"},
 	}
 
 	for _, test := range tests {
@@ -126,6 +129,9 @@ func TestMax(t *testing.T) {
 		{"t4.6", date20000601, true, 1, "cannot convert int to time.Time"},
 		// nil value tests
 		{"t5.1", 2, false, nil, ""},
+		// nil threshold tests: used to panic in reflect.Value.Type on a zero Value
+		{"t6.1", nil, false, 1, "type not supported: <nil>"},
+		{"t6.2", nil, true, 1, "type not supported: <nil>"},
 	}
 
 	for _, test := range tests {
