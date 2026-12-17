@@ -31,6 +31,9 @@ type NotInRule struct {
 // Validate checks if the given value is valid or not.
 func (r NotInRule) Validate(value interface{}) error {
 	value, isNil := Indirect(value)
+	if err := derefError(value); err != nil {
+		return err
+	}
 	if isNil || IsEmpty(value) {
 		return nil
 	}

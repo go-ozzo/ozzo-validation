@@ -268,3 +268,58 @@ func (s StringValidateContext) ValidateWithContext(context.Context) error {
 	}
 	return nil
 }
+
+// failingValidatable always fails, to tell whether Validate reached it.
+type failingValidatable struct{}
+
+func (failingValidatable) Validate() error { return errors.New("failingValidatable") }
+
+// failingValidatableWithContext always fails through the context variant.
+type failingValidatableWithContext struct{}
+
+func (failingValidatableWithContext) ValidateWithContext(context.Context) error {
+	return errors.New("failingValidatableWithContext")
+}
+
+func TestValidateDerefDepthLimit(t *testing.T) {
+	ctx := context.Background()
+	// Within the limit the value is reached, so its own error surfaces: 31 and 32 pointers.
+	for _, depth := range []int{31, 32} {
+		assert.EqualError(t, Validate(pointerChain(depth, failingValidatable{})), "failingValidatable", "Validatable behind %d pointers", depth)
+		assert.EqualError(t, ValidateWithContext(ctx, pointerChain(depth, failingValidatable{})), "failingValidatable", "Validatable behind %d pointers", depth)
+		assert.EqualError(t, ValidateWithContext(ctx, pointerChain(depth, failingValidatableWithContext{})), "failingValidatableWithContext", "ValidatableWithContext behind %d pointers", depth)
+	}
+	// One level more and it is not reached: the internal error, never nil.
+	for _, depth := range []int{33, 64} {
+		for _, validatable := range []interface{}{failingValidatable{}, failingValidatableWithContext{}} {
+			assert.EqualError(t, Validate(pointerChain(depth, validatable)), derefDepthMessage, "%T behind %d pointers", validatable, depth)
+			assert.EqualError(t, ValidateWithContext(ctx, pointerChain(depth, validatable)), derefDepthMessage, "%T behind %d pointers", validatable, depth)
+			assert.Equal(t, errDerefDepthExceeded, ValidateWithContext(ctx, pointerChain(depth, validatable)), "%T behind %d pointers", validatable, depth)
+		}
+	}
+	// A value with nothing to validate gives no error at the limit.
+	assert.NoError(t, Validate(pointerChain(32, 100)))
+	assert.NoError(t, ValidateWithContext(ctx, pointerChain(32, nil)))
+}
+
+func TestValidateFailsClosedOnCyclicValues(t *testing.T) {
+	ctx := context.Background()
+	for _, test := range cyclicPointerValues() {
+		t.Run(test.name, func(t *testing.T) {
+			assert.EqualError(t, Validate(test.value), derefDepthMessage)
+			assert.EqualError(t, ValidateWithContext(ctx, test.value), derefDepthMessage)
+			for _, r := range derefRules() {
+				assert.EqualError(t, Validate(test.value, r.rule), derefDepthMessage, r.name)
+			}
+		})
+	}
+	// A cyclic Valuer is not a pointer: only the rules reach it.
+	for _, test := range cyclicValuerValues() {
+		t.Run(test.name, func(t *testing.T) {
+			for _, r := range derefRules() {
+				assert.EqualError(t, Validate(test.value, r.rule), derefDepthMessage, r.name)
+				assert.EqualError(t, ValidateWithContext(ctx, test.value, r.rule), derefDepthMessage, r.name)
+			}
+		})
+	}
+}

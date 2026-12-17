@@ -88,6 +88,9 @@ func (r ThresholdRule) ValidateEmpty() ThresholdRule {
 // Validate checks if the given value is valid or not.
 func (r ThresholdRule) Validate(value interface{}) error {
 	value, isNil := Indirect(value)
+	if err := derefError(value); err != nil {
+		return err
+	}
 	if isNil || !r.validateEmpty && IsEmpty(value) {
 		return nil
 	}

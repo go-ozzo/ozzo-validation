@@ -26,17 +26,21 @@ type absentRule struct {
 
 // Validate checks if the given value is valid or not.
 func (r absentRule) Validate(value interface{}) error {
-	if r.condition {
-		value, isNil := Indirect(value)
-		if !r.skipNil && !isNil || r.skipNil && !isNil && !IsEmpty(value) {
-			if r.err != nil {
-				return r.err
-			}
-			if r.skipNil {
-				return ErrEmpty
-			}
-			return ErrNil
+	if !r.condition {
+		return nil
+	}
+	value, isNil := Indirect(value)
+	if err := derefError(value); err != nil {
+		return err
+	}
+	if !r.skipNil && !isNil || r.skipNil && !isNil && !IsEmpty(value) {
+		if r.err != nil {
+			return r.err
 		}
+		if r.skipNil {
+			return ErrEmpty
+		}
+		return ErrNil
 	}
 	return nil
 }
