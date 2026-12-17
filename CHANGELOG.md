@@ -23,6 +23,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `is.Domain` accepts punycode (IDN) TLDs, including uppercase A-labels such as `example.XN--P1AI`, and rejects a
   stray space before the punycode branch such as `example. xn--p1ai`
   ([#242](https://github.com/go-ozzo/ozzo-validation/pull/242) by [@amalsaidov](https://github.com/amalsaidov)).
+- `Each` and `EachUntilFirstError` label map keys that are not strings with the key value (`map[int]string` gives
+  `1: cannot be blank`, not `<int Value>`), dereference pointer and interface keys up to 32 levels, and stop cyclic
+  keys instead of overflowing the stack
+  ([#244](https://github.com/go-ozzo/ozzo-validation/pull/244) by [@WJDdidi-1](https://github.com/WJDdidi-1)).
 
 ### Performance
 - `Indirect` checks `driver.Valuer` with a type assertion instead of the reflective `Type.Implements`:
