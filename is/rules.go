@@ -8,7 +8,6 @@ package is
 import (
 	"mime"
 	"regexp"
-	"strings"
 	"unicode"
 
 	"github.com/asaskevich/govalidator"
@@ -262,8 +261,20 @@ var (
 	EnvVar = validation.NewStringRuleWithError(isEnvVar, ErrEnvVar)
 	// MIMEType validates if a string is a valid MIME type (media type), as used in a Content-Type header:
 	// type "/" subtype with optional parameters (e.g. "text/html", "application/vnd.api+json",
-	// "text/html; charset=utf-8"). It checks the syntax only, not whether the type is registered.
+	// "text/html; charset=utf-8"). Type and subtype follow the RFC 6838 naming rules, so the Accept
+	// wildcards "*/*" and "text/*" are rejected. Each ";" must introduce a name=value parameter with no
+	// whitespace around "=". It checks the syntax only, not whether the type is registered.
 	MIMEType = validation.NewStringRuleWithError(isMIMEType, ErrMIMEType)
+)
+
+// Building blocks of reMIMEType.
+const (
+	// mimeRestrictedName is an RFC 6838 §4.2 type or subtype name.
+	mimeRestrictedName = `[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}`
+	// mimeToken is an RFC 9110 §5.6.2 token.
+	mimeToken = "[!#$%&'*+.^_`|~0-9A-Za-z-]+"
+	// mimeQuotedString is an RFC 9110 §5.6.4 quoted-string; non-ASCII stands for obs-text.
+	mimeQuotedString = `"(?:[^"\\\x00-\x08\x0a-\x1f\x7f]|\\[^\x00-\x08\x0a-\x1f\x7f])*"`
 )
 
 var (
@@ -286,6 +297,12 @@ var (
 	// not starting with a digit. This is what a shell accepts in NAME=value and $NAME.
 	// See https://pubs.opengroup.org/onlinepubs/9699919799/basedefs/V1_chap03.html#tag_03_235
 	reEnvVar = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_]*$`)
+	// reMIMEType matches a media type with optional parameters:
+	//   type "/" subtype *( OWS ";" OWS token "=" ( token / quoted-string ) )
+	// Type and subtype are RFC 6838 restricted-names (no "*"); the parameter grammar is RFC 7231 §3.1.1.1
+	// and RFC 9110 §5.6.6, minus the empty parameter RFC 9110 allows, as RFC 2045 and RFC 7231 do.
+	reMIMEType = regexp.MustCompile(`^` + mimeRestrictedName + `/` + mimeRestrictedName +
+		`(?:[ \t]*;[ \t]*` + mimeToken + `=(?:` + mimeToken + `|` + mimeQuotedString + `))*$`)
 )
 
 func isISBN(value string) bool {
@@ -354,16 +371,16 @@ func isEnvVar(value string) bool {
 	return reEnvVar.MatchString(value)
 }
 
-// isMIMEType reports whether value is a type/subtype media type with optional parameters (RFC 2045, RFC 7231).
-// mime.ParseMediaType alone is not enough: it also accepts a bare token such as "attachment" (it parses
-// Content-Disposition too), returns the media type together with an error for malformed parameters, and
-// trims surrounding whitespace.
+// isMIMEType reports whether value is a type/subtype media type with optional parameters.
+// reMIMEType checks the grammar, which mime.ParseMediaType is more lenient about: it accepts a bare
+// token such as "attachment", whitespace around "=", a trailing ";" and surrounding whitespace.
+// mime.ParseMediaType then rejects what a regular expression cannot see, such as a duplicate parameter.
 func isMIMEType(value string) bool {
-	if strings.TrimSpace(value) != value {
+	if !reMIMEType.MatchString(value) {
 		return false
 	}
-	mediaType, _, err := mime.ParseMediaType(value)
-	return err == nil && strings.Contains(mediaType, "/")
+	_, _, err := mime.ParseMediaType(value)
+	return err == nil
 }
 
 func isLatitude(value string) bool {
