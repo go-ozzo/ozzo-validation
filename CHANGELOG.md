@@ -5,6 +5,36 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.6.0] - 2026-12-17
+
+### Added
+- `is.EnvVar`: validates a POSIX environment variable name (letters, digits and `_`, not starting with a digit)
+  ([#240](https://github.com/go-ozzo/ozzo-validation/pull/240) by
+  [@nguyenvantuan2391996](https://github.com/nguyenvantuan2391996)) — fixes
+  [#186](https://github.com/go-ozzo/ozzo-validation/issues/186).
+
+### Fixed
+- `Min(nil)` and `Max(nil)` return an error (`type not supported: <nil>`) instead of panicking
+  ([#243](https://github.com/go-ozzo/ozzo-validation/pull/243) by [@waw666waw666](https://github.com/waw666waw666)).
+- `Map` `Key(...)` works on interface-keyed maps: the key assignability check ran in the wrong direction, so every
+  `Key` on a `map[interface{}]T` was reported as the wrong type. Keys that cannot be map keys still return
+  `ErrKeyWrongType`
+  ([#237](https://github.com/go-ozzo/ozzo-validation/pull/237) by [@lee3Q](https://github.com/lee3Q)).
+- `is.Domain` accepts punycode (IDN) TLDs, including uppercase A-labels such as `example.XN--P1AI`, and rejects a
+  stray space before the punycode branch such as `example. xn--p1ai`
+  ([#242](https://github.com/go-ozzo/ozzo-validation/pull/242) by [@amalsaidov](https://github.com/amalsaidov)).
+
+### Performance
+- `Indirect` checks `driver.Valuer` with a type assertion instead of the reflective `Type.Implements`:
+  `BenchmarkValidateTimeAndValuer` runs about 64–70% faster and allocations are unchanged
+  ([#238](https://github.com/go-ozzo/ozzo-validation/pull/238) by [@g4lb](https://github.com/g4lb)).
+
+### Changed
+- README: a runnable error translation example that keeps the error code and params, and uses `Flatten` for nested
+  `Errors` ([#239](https://github.com/go-ozzo/ozzo-validation/pull/239) by
+  [@ViktorBystrov72](https://github.com/ViktorBystrov72)) — fixes
+  [#150](https://github.com/go-ozzo/ozzo-validation/issues/150).
+
 ## [4.5.0] - 2026-10-27
 
 This release restores the v4.3.0 behavior that v4.4.0 changed for empty values. It adds explicit opt-ins for the
