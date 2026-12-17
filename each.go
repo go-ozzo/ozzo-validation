@@ -7,6 +7,7 @@ package validation
 import (
 	"context"
 	"errors"
+	"fmt"
 	"reflect"
 	"strconv"
 )
@@ -84,14 +85,33 @@ func getIterableInterface(value reflect.Value) interface{} {
 	}
 }
 
+// maxIterableDerefDepth is how many pointers and interfaces a map key is
+// dereferenced through before it is turned into a string. A key that points
+// back at itself would keep dereferencing until the stack overflows, so the
+// chain is cut here and the key is printed as it is at that point.
+const maxIterableDerefDepth = 32
+
 func getIterableString(value reflect.Value) string {
+	for depth := 0; depth < maxIterableDerefDepth; depth++ {
+		switch value.Kind() {
+		case reflect.Ptr, reflect.Interface:
+			if value.IsNil() {
+				return ""
+			}
+			value = value.Elem()
+			continue
+		}
+		break
+	}
 	switch value.Kind() {
 	case reflect.Ptr, reflect.Interface:
 		if value.IsNil() {
 			return ""
 		}
-		return value.Elem().String()
-	default:
+		return fmt.Sprint(value.Interface())
+	case reflect.String:
 		return value.String()
+	default:
+		return fmt.Sprint(value.Interface())
 	}
 }

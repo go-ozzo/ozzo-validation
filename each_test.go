@@ -85,3 +85,43 @@ func TestEachAndBy(t *testing.T) {
 		t.Fatal("slice of pointers does not get passed to `By` function by ref")
 	}
 }
+
+func TestEachLabelsNonStringMapKeys(t *testing.T) {
+	err := Each(Required).Validate(map[int]string{1: "", 2: "ok", 3: ""})
+	assertError(t, "1: cannot be blank; 3: cannot be blank.", err, "integer map keys")
+}
+
+func TestEachLabelsPointerMapKeys(t *testing.T) {
+	one, two := 1, 2
+	err := Each(Required).Validate(map[*int]string{&one: "", &two: "ok"})
+	assertError(t, "1: cannot be blank.", err, "pointer map keys")
+}
+
+type loopPtr *loopPtr
+
+func TestEachStopsOnCyclicMapKeys(t *testing.T) {
+	var self interface{}
+	self = &self
+	var loop loopPtr
+	loop = &loop
+
+	tests := []struct {
+		tag   string
+		value interface{}
+	}{
+		{"selfReferentialInterface", map[interface{}]string{self: ""}},
+		{"selfReferentialPointer", map[loopPtr]string{loop: ""}},
+	}
+
+	for _, test := range tests {
+		// A cyclic key is printed through fmt, which writes the pointer
+		// address, so the address itself is not checked: only that the
+		// key label is not empty and the message keeps its shape.
+		err := Each(Required).Validate(test.value)
+		if err == nil {
+			t.Errorf("%s: expected an error for the cyclic map key", test.tag)
+		} else if msg := err.Error(); strings.HasPrefix(msg, ":") || !strings.HasSuffix(msg, ": cannot be blank.") {
+			t.Errorf("%s: got %q, want a non-empty key label followed by %q", test.tag, err, ": cannot be blank.")
+		}
+	}
+}
