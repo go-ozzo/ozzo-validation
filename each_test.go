@@ -85,3 +85,8 @@ func TestEachAndBy(t *testing.T) {
 		t.Fatal("slice of pointers does not get passed to `By` function by ref")
 	}
 }
+
+func TestEachLabelsNonStringMapKeys(t *testing.T) {
+	err := Each(Required).Validate(map[int]string{1: "", 2: "ok", 3: ""})
+	assertError(t, "1: cannot be blank; 3: cannot be blank.", err, "integer map keys")
+}

@@ -70,3 +70,8 @@ func TestEachUntilFirstErrorWithContext(t *testing.T) {
 	err = r.ValidateWithContext(ctx, map[string]string{})
 	assert.Nil(t, err)
 }
+
+func TestEachUntilFirstErrorLabelsNonStringMapKey(t *testing.T) {
+	err := EachUntilFirstError(Required).Validate(map[int]string{1: "ok", 2: ""})
+	assertError(t, "2: cannot be blank.", err, "integer map key")
+}
