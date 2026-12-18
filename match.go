@@ -29,9 +29,9 @@ type MatchRule struct {
 
 // Validate checks if the given value is valid or not.
 func (r MatchRule) Validate(value interface{}) error {
-	value, isNil := Indirect(value)
-	if err := derefError(value); err != nil {
-		return err
+	value, isNil, tooDeep := indirect(value)
+	if tooDeep {
+		return errDerefDepthExceeded
 	}
 	if isNil {
 		return nil

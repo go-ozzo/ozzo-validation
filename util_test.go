@@ -407,9 +407,10 @@ func tooDeepValues() []cyclicValue {
 func TestIndirectStopsOnCyclicValues(t *testing.T) {
 	for _, test := range append(cyclicPointerValues(), cyclicValuerValues()...) {
 		t.Run(test.name, func(t *testing.T) {
-			value, isNil := Indirect(test.value)
+			value, isNil, tooDeep := indirect(test.value)
 			assert.False(t, isNil)
-			assert.Equal(t, derefLimit, value)
+			assert.True(t, tooDeep)
+			assertStoppedValue(t, value)
 		})
 	}
 }
@@ -454,20 +455,49 @@ func TestIndirectDerefDepthLimit(t *testing.T) {
 		{"pointers at the limit to nil", pointerChain(n, nil), nil, true},
 		{"pointers, then a Valuer yielding nil, at the limit", pointerChain(n-1, sql.NullInt64{}), nil, true},
 		{"pointers, then a Valuer yielding a value, at the limit", pointerChain(n-1, sql.NullInt64{Int64: 1, Valid: true}), int64(1), false},
-		{"valuers at the limit", valuerChain{links: n/2 - 1}, nil, true},
-		{"valuers at the limit to a value", valuerChain{links: n/2 - 1, leaf: int64(1)}, int64(1), false},
-		// One dereference more is not: derefLimit is returned, non-nil.
-		{"pointers past the limit to a value", pointerChain(n+1, 100), derefLimit, false},
-		{"pointers past the limit to nil", pointerChain(n+1, nil), derefLimit, false},
-		{"pointers at the limit, then a Valuer", pointerChain(n, sql.NullInt64{}), derefLimit, false},
-		{"pointers at the limit, then a Valuer with a value", pointerChain(n, sql.NullInt64{Int64: 1, Valid: true}), derefLimit, false},
-		{"valuers past the limit", valuerChain{links: n / 2}, derefLimit, false},
-		{"valuers past the limit to a value", valuerChain{links: n / 2, leaf: int64(1)}, derefLimit, false},
+		// A valuerChain link is a Value() call and a pointer, so these end one dereference
+		// short of the limit.
+		{"valuers one short of the limit", valuerChain{links: n/2 - 1}, nil, true},
+		{"valuers one short of the limit to a value", valuerChain{links: n/2 - 1, leaf: int64(1)}, int64(1), false},
+		// Here the leaf pointer is the 32nd dereference: 15 links are 30, then one Value() call.
+		{"valuers, then a pointer, at the limit", valuerChain{links: n/2 - 1, leaf: new(int)}, 0, false},
+		{"a pointer, then valuers, at the limit", pointerChain(1, valuerChain{links: n/2 - 1}), nil, true},
+		{"a pointer, then valuers to a value, at the limit", pointerChain(1, valuerChain{links: n/2 - 1, leaf: int64(1)}), int64(1), false},
 	}
 	for _, test := range tests {
 		result, isNil := Indirect(test.value)
 		assert.Equal(t, test.result, result, test.tag)
 		assert.Equal(t, test.isNil, isNil, test.tag)
+
+		result, isNil, tooDeep := indirect(test.value)
+		assert.Equal(t, test.result, result, test.tag)
+		assert.Equal(t, test.isNil, isNil, test.tag)
+		assert.False(t, tooDeep, test.tag)
+	}
+
+	// One dereference more is not followed. What Indirect returns then is pinned by
+	// TestIndirectReturnsTheValueItStopsAt; indirect reports it as too deep, and the two
+	// agree on the value.
+	for _, test := range []struct {
+		tag   string
+		value interface{}
+	}{
+		{"pointers past the limit to a value", pointerChain(n+1, 100)},
+		{"pointers past the limit to nil", pointerChain(n+1, nil)},
+		{"pointers at the limit, then a Valuer", pointerChain(n, sql.NullInt64{})},
+		{"pointers at the limit, then a Valuer with a value", pointerChain(n, sql.NullInt64{Int64: 1, Valid: true})},
+		{"valuers past the limit", valuerChain{links: n / 2}},
+		{"valuers past the limit to a value", valuerChain{links: n / 2, leaf: int64(1)}},
+		{"a pointer, then valuers and a leaf pointer, past the limit", pointerChain(1, valuerChain{links: n/2 - 1, leaf: new(int)})},
+	} {
+		result, isNil, tooDeep := indirect(test.value)
+		assert.False(t, isNil, test.tag)
+		assert.True(t, tooDeep, test.tag)
+		assertStoppedValue(t, result)
+
+		public, publicIsNil := Indirect(test.value)
+		assert.Equal(t, result, public, test.tag)
+		assert.Equal(t, isNil, publicIsNil, test.tag)
 	}
 }
 
@@ -476,9 +506,11 @@ func TestIndirectDerefDepthLimit(t *testing.T) {
 func TestIndirectStopsBeforeCallingValueAtLimit(t *testing.T) {
 	for _, leaf := range []interface{}{nil, int64(1)} {
 		calls := 0
-		value, isNil := Indirect(pointerChain(derefDepthLimit, countingValuer{calls: &calls, leaf: leaf}))
-		assert.Equal(t, derefLimit, value, "leaf %v", leaf)
+		value, isNil, tooDeep := indirect(pointerChain(derefDepthLimit, countingValuer{calls: &calls, leaf: leaf}))
+		assertStoppedValue(t, value)
+		assert.IsType(t, countingValuer{}, value, "leaf %v", leaf)
 		assert.False(t, isNil, "leaf %v", leaf)
+		assert.True(t, tooDeep, "leaf %v", leaf)
 		assert.Equal(t, 0, calls, "leaf %v", leaf)
 
 		// One pointer less, the call is the 32nd dereference: it is made once and used.

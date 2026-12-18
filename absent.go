@@ -29,9 +29,9 @@ func (r absentRule) Validate(value interface{}) error {
 	if !r.condition {
 		return nil
 	}
-	value, isNil := Indirect(value)
-	if err := derefError(value); err != nil {
-		return err
+	value, isNil, tooDeep := indirect(value)
+	if tooDeep {
+		return errDerefDepthExceeded
 	}
 	if !r.skipNil && !isNil || r.skipNil && !isNil && !IsEmpty(value) {
 		if r.err != nil {
