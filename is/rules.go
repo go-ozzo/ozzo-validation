@@ -7,7 +7,10 @@ package is
 
 import (
 	"mime"
+	"net/url"
 	"regexp"
+	"strconv"
+	"strings"
 	"unicode"
 
 	"github.com/asaskevich/govalidator"
@@ -140,10 +143,10 @@ var (
 	Email = validation.NewStringRuleWithError(govalidator.IsExistingEmail, ErrEmail)
 	// EmailFormat validates if a string is an email or not. Note that it does NOT check if the MX record exists or not.
 	EmailFormat = validation.NewStringRuleWithError(govalidator.IsEmail, ErrEmail)
-	// URL validates if a string is a valid URL
-	URL = validation.NewStringRuleWithError(govalidator.IsURL, ErrURL)
-	// RequestURL validates if a string is a valid request URL
-	RequestURL = validation.NewStringRuleWithError(govalidator.IsRequestURL, ErrRequestURL)
+	// URL validates if a string is a valid URL. A port, if present, must be in 0-65535.
+	URL = validation.NewStringRuleWithError(isURL, ErrURL)
+	// RequestURL validates if a string is a valid request URL. A port, if present, must be in 0-65535.
+	RequestURL = validation.NewStringRuleWithError(isRequestURL, ErrRequestURL)
 	// RequestURI validates if a string is a valid request URI
 	RequestURI = validation.NewStringRuleWithError(govalidator.IsRequestURI, ErrRequestURI)
 	// Alpha validates if a string contains English letters only (a-zA-Z)
@@ -254,7 +257,7 @@ var (
 	SSN = validation.NewStringRuleWithError(govalidator.IsSSN, ErrSSN)
 	// Semver validates if a string is a valid semantic version
 	Semver = validation.NewStringRuleWithError(govalidator.IsSemver, ErrSemver)
-	// Origin validates if a string is valid origin
+	// Origin validates if a string is valid origin. A port, if present, must be in 0-65535.
 	Origin = validation.NewStringRuleWithError(isOrigin, ErrOrigin)
 	// EnvVar validates if a string is a valid POSIX environment variable name: ASCII letters, digits and
 	// underscores, not starting with a digit (e.g. "PATH", "_foo", "MY_VAR_1").
@@ -313,6 +316,42 @@ func isDigit(value string) bool {
 	return reDigit.MatchString(value)
 }
 
+// maxPort is the highest port number; a URL port is in 0-maxPort.
+const maxPort = 65535
+
+// isURL reports whether value is a URL whose port, if any, is in 0-maxPort.
+// govalidator.IsURL checks a port by its one to five digits only (URLPort is (:\d{1,5})),
+// so 65536 or 99999 would pass it.
+func isURL(value string) bool {
+	if !govalidator.IsURL(value) {
+		return false
+	}
+	if strings.Contains(value, ":") && !strings.Contains(value, "://") {
+		// as govalidator.IsURL does: a value without a scheme may carry a port
+		value = "http://" + value
+	}
+	return hasValidPort(value)
+}
+
+// isRequestURL reports whether value is a request URL whose port, if any, is in 0-maxPort.
+func isRequestURL(value string) bool {
+	return govalidator.IsRequestURL(value) && hasValidPort(value)
+}
+
+// hasValidPort reports whether the port of the URL value, if any, is in 0-maxPort.
+func hasValidPort(value string) bool {
+	u, err := url.Parse(value)
+	if err != nil {
+		return false
+	}
+	port := u.Port()
+	if port == "" {
+		return true
+	}
+	n, err := strconv.Atoi(port)
+	return err == nil && n <= maxPort
+}
+
 func isE164Number(value string) bool {
 	return reE164.MatchString(value)
 }
@@ -342,7 +381,7 @@ func isOrigin(value string) bool {
 	if len(value) > 255 {
 		return false
 	}
-	return reOrigin.MatchString(value)
+	return reOrigin.MatchString(value) && hasValidPort(value)
 }
 
 func isUUIDv7(value string) bool {

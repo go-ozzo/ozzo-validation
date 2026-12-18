@@ -276,3 +276,46 @@ func TestLatitudeLongitude_CustomErrorKeepsNumbers(t *testing.T) {
 	assert.NoError(t, Longitude.Validate(degrees(-122.4)), "named float type")
 	assert.EqualError(t, Longitude.Validate(degrees(181)), "must be a valid longitude", "named float type")
 }
+
+// A port is in 0-65535. govalidator's URL rules and reOrigin only checked that a port has one
+// to five digits, so 65536 and 99999 were accepted (#247).
+func TestURLPortRange(t *testing.T) {
+	tests := []struct {
+		tag   string
+		rule  validation.Rule
+		value string
+		err   string
+	}{
+		{"URL_max_port", URL, "http://example.com:65535", ""},
+		{"URL_port_above_max", URL, "http://example.com:65536", "must be a valid URL"},
+		{"URL_port_99999", URL, "http://example.com:99999", "must be a valid URL"},
+		{"URL_port_above_max_path", URL, "http://example.com:65536/path", "must be a valid URL"},
+		{"URL_port_above_max_query", URL, "https://example.com:65536?q=1", "must be a valid URL"},
+		{"URL_zero_port", URL, "http://example.com:0", ""},
+		{"URL_port_without_scheme_max", URL, "example.com:65535", ""},
+		{"URL_port_without_scheme_above_max", URL, "example.com:65536", "must be a valid URL"},
+		{"URL_ipv6_max_port", URL, "http://[::1]:65535", ""},
+		{"URL_ipv6_port_above_max", URL, "http://[::1]:65536", "must be a valid URL"},
+		{"URL_userinfo_without_port", URL, "http://user:pass@example.com", ""},
+		{"URL_userinfo_port_above_max", URL, "http://user:pass@example.com:65536", "must be a valid URL"},
+		{"RequestURL_max_port", RequestURL, "http://example.com:65535", ""},
+		{"RequestURL_port_above_max", RequestURL, "http://example.com:65536", "must be a valid request URL"},
+		{"RequestURL_port_99999", RequestURL, "http://example.com:99999", "must be a valid request URL"},
+		{"RequestURL_opaque_digits", RequestURL, "urn:123456", ""},
+		{"Origin_max_port", Origin, "https://example.com:65535", ""},
+		{"Origin_port_above_max", Origin, "https://example.com:65536", "must be a valid origin"},
+	}
+	for _, test := range tests {
+		err := test.rule.Validate(test.value)
+		assertError(t, test.err, err, test.tag)
+	}
+}
+
+// Through the rules a value has already been parsed by govalidator or matched by reOrigin;
+// the helper itself treats an unparsable URL as having no valid port.
+func TestHasValidPort(t *testing.T) {
+	assert.True(t, hasValidPort("http://example.com:80"))
+	assert.True(t, hasValidPort("http://example.com"))
+	assert.False(t, hasValidPort("http://example.com:65536"))
+	assert.False(t, hasValidPort("http://[::1"))
+}

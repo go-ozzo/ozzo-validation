@@ -18,7 +18,10 @@ type notNilRule struct {
 
 // Validate checks if the given value is valid or not.
 func (r notNilRule) Validate(value interface{}) error {
-	_, isNil := Indirect(value)
+	_, isNil, tooDeep := indirect(value)
+	if tooDeep {
+		return errDerefDepthExceeded
+	}
 	if isNil {
 		if r.err != nil {
 			return r.err

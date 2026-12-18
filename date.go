@@ -93,7 +93,10 @@ func (r DateRule) Location(loc *time.Location) DateRule {
 
 // Validate checks if the given value is a valid date.
 func (r DateRule) Validate(value interface{}) error {
-	value, isNil := Indirect(value)
+	value, isNil, tooDeep := indirect(value)
+	if tooDeep {
+		return errDerefDepthExceeded
+	}
 	if isNil || IsEmpty(value) {
 		return nil
 	}
