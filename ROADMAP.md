@@ -1,9 +1,9 @@
 # Roadmap
 
-## Current: v4.6.0
+## Current: v4.6.1
 
-Adds `is.EnvVar`, and fixes `Min`/`Max` with a nil threshold, `Key` validation on interface-keyed maps and punycode
-TLDs in `is.Domain`; `Indirect` validates `time.Time` and `sql.NullString` faster. See [CHANGELOG.md](CHANGELOG.md).
+Fixes stack overflows on cyclic values: `Indirect`, `IsEmpty` and `Validate` stop after 32 dereferences; `is.URL`,
+`is.RequestURL` and `is.Origin` reject ports above 65535. See [CHANGELOG.md](CHANGELOG.md).
 
 ## Done
 
