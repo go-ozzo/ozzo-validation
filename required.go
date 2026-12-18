@@ -35,17 +35,21 @@ type RequiredRule struct {
 
 // Validate checks if the given value is valid or not.
 func (r RequiredRule) Validate(value interface{}) error {
-	if r.condition {
-		value, isNil := Indirect(value)
-		if r.skipNil && !isNil && IsEmpty(value) || !r.skipNil && (isNil || IsEmpty(value)) {
-			if r.err != nil {
-				return r.err
-			}
-			if r.skipNil {
-				return ErrNilOrNotEmpty
-			}
-			return ErrRequired
+	if !r.condition {
+		return nil
+	}
+	value, isNil, tooDeep := indirect(value)
+	if tooDeep {
+		return errDerefDepthExceeded
+	}
+	if r.skipNil && !isNil && IsEmpty(value) || !r.skipNil && (isNil || IsEmpty(value)) {
+		if r.err != nil {
+			return r.err
 		}
+		if r.skipNil {
+			return ErrNilOrNotEmpty
+		}
+		return ErrRequired
 	}
 	return nil
 }

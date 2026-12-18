@@ -99,8 +99,22 @@ func ToFloat(value interface{}) (float64, error) {
 // - a struct implementing EmptyChecker: its IsEmpty method returns true
 //
 // Any other struct is not empty.
+// Pointers and interfaces are followed for at most 32 levels. A longer
+// chain, or one that refers back at itself, is cut there and reported as not empty.
+// The rules never reach that limit: Indirect stops first and the rule returns
+// an internal error.
 func IsEmpty(value interface{}) bool {
 	v := reflect.ValueOf(value)
+	for depth := 0; v.Kind() == reflect.Interface || v.Kind() == reflect.Ptr; depth++ {
+		if v.IsNil() {
+			return true
+		}
+		if depth == maxDerefDepth {
+			return false
+		}
+		value = v.Elem().Interface()
+		v = reflect.ValueOf(value)
+	}
 	switch v.Kind() {
 	case reflect.String, reflect.Array, reflect.Map, reflect.Slice:
 		return v.Len() == 0
@@ -114,11 +128,6 @@ func IsEmpty(value interface{}) bool {
 		return v.Float() == 0
 	case reflect.Invalid:
 		return true
-	case reflect.Interface, reflect.Ptr:
-		if v.IsNil() {
-			return true
-		}
-		return IsEmpty(v.Elem().Interface())
 	case reflect.Struct:
 		if t, ok := value.(time.Time); ok {
 			return t.IsZero()
@@ -147,33 +156,66 @@ type EmptyChecker interface {
 // the Value() method instead. A boolean value is also returned to indicate if
 // the value is nil or not (only applicable to interface, pointer, map, and slice).
 // If the value is neither an interface nor a pointer, it will be returned back.
+// At most 32 dereferences are made; each pointer or interface level and
+// each call to Value() counts as one. A chain that needs one more is not followed
+// any further: Indirect then returns the value it stopped at, with false, without
+// calling Value() on it. That value is still a pointer, an interface or a
+// driver.Valuer, so the caller can tell that it was not resolved.
 func Indirect(value interface{}) (interface{}, bool) {
-	rv := reflect.ValueOf(value)
-	kind := rv.Kind()
-	switch kind {
-	case reflect.Invalid:
-		return nil, true
-	case reflect.Ptr, reflect.Interface:
-		if rv.IsNil() {
-			return nil, true
-		}
-		return Indirect(rv.Elem().Interface())
-	case reflect.Slice, reflect.Map, reflect.Func, reflect.Chan:
-		if rv.IsNil() {
-			return nil, true
-		}
-	}
-
-	if valuer, ok := value.(driver.Valuer); ok {
-		return indirectValuer(valuer)
-	}
-
-	return value, false
+	value, isNil, _ := indirect(value)
+	return value, isNil
 }
 
-func indirectValuer(valuer driver.Valuer) (interface{}, bool) {
-	if value, err := valuer.Value(); value != nil && err == nil {
-		return Indirect(value)
+// indirect is Indirect for the rules. Its third result is true when the depth limit
+// stopped the walk: the first result is then the value it stopped at (still a pointer,
+// an interface or a driver.Valuer) and the second is false. A rule returns
+// errDerefDepthExceeded in that case, not a verdict about a value it could not see.
+func indirect(value interface{}) (interface{}, bool, bool) {
+	for depth := 0; ; depth++ {
+		rv := reflect.ValueOf(value)
+		switch rv.Kind() {
+		case reflect.Invalid:
+			return nil, true, false
+		case reflect.Ptr, reflect.Interface:
+			if rv.IsNil() {
+				return nil, true, false
+			}
+			if depth == maxDerefDepth {
+				return value, false, true
+			}
+			value = rv.Elem().Interface()
+			continue
+		case reflect.Slice, reflect.Map, reflect.Func, reflect.Chan:
+			if rv.IsNil() {
+				return nil, true, false
+			}
+		}
+
+		valuer, ok := value.(driver.Valuer)
+		if !ok {
+			return value, false, false
+		}
+		if depth == maxDerefDepth {
+			return value, false, true
+		}
+		unwrapped, err := valuer.Value()
+		if unwrapped == nil || err != nil {
+			return nil, true, false
+		}
+		value = unwrapped
 	}
-	return nil, true
 }
+
+// maxDerefDepth is how many dereferences are made before the library stops following
+// pointers and interfaces: in IsEmpty, in Indirect (where a call to a driver.Valuer's
+// Value() method counts as a dereference too), and in Validate and ValidateWithContext.
+// A value that points back at itself would keep dereferencing until the stack overflows.
+// A chain of exactly this many dereferences is still followed to its end. One that needs
+// more is cut here, and the value is reported as too deeply nested rather than as valid.
+const maxDerefDepth = 32
+
+// errDerefDepthExceeded is returned by the rules, by Validate and by ValidateWithContext
+// for a value that is still a pointer, an interface or a driver.Valuer after
+// maxDerefDepth dereferences: a value the library could not reach is not reported
+// as valid.
+var errDerefDepthExceeded = NewInternalError(fmt.Errorf("the value is nested more than %d pointers, interfaces or driver.Valuer values deep", maxDerefDepth))

@@ -65,6 +65,10 @@ var (
 //     Return with the validation result.
 //  3. If the value being validated is a map/slice/array, and the element type implements `Validatable`,
 //     for each element call the element value's `Validate()`. Return with the validation result.
+//
+// A pointer or interface is followed to the value it references, for at most 32
+// levels. A value nested more deeply, or one that refers back at itself, is not reached, so it
+// is reported with an internal error rather than as valid. The rules report the same error.
 func Validate(value interface{}, rules ...Rule) error {
 	for _, rule := range rules {
 		if s, ok := rule.(skipRule); ok && s.skip {
@@ -75,29 +79,44 @@ func Validate(value interface{}, rules ...Rule) error {
 		}
 	}
 
-	rv := reflect.ValueOf(value)
-	if (rv.Kind() == reflect.Ptr || rv.Kind() == reflect.Interface) && rv.IsNil() {
+	return validateValue(value)
+}
+
+// validateValue finds the value that value references through pointers and interfaces,
+// at most maxDerefDepth levels, and validates it if it is validatable or holds validatable
+// elements. A pointer that is still a pointer after that many levels is reported with
+// errDerefDepthExceeded: something validatable may lie beyond it, and a value the library
+// could not reach is not reported as valid.
+func validateValue(value interface{}) error {
+	for depth := 0; ; depth++ {
+		rv := reflect.ValueOf(value)
+		if (rv.Kind() == reflect.Ptr || rv.Kind() == reflect.Interface) && rv.IsNil() {
+			return nil
+		}
+
+		if v, ok := value.(Validatable); ok {
+			return v.Validate()
+		}
+
+		switch rv.Kind() {
+		case reflect.Map:
+			if rv.Type().Elem().Implements(validatableType) {
+				return validateMap(rv)
+			}
+		case reflect.Slice, reflect.Array:
+			if rv.Type().Elem().Implements(validatableType) {
+				return validateSlice(rv)
+			}
+		case reflect.Ptr, reflect.Interface:
+			if depth == maxDerefDepth {
+				return errDerefDepthExceeded
+			}
+			value = rv.Elem().Interface()
+			continue
+		}
+
 		return nil
 	}
-
-	if v, ok := value.(Validatable); ok {
-		return v.Validate()
-	}
-
-	switch rv.Kind() {
-	case reflect.Map:
-		if rv.Type().Elem().Implements(validatableType) {
-			return validateMap(rv)
-		}
-	case reflect.Slice, reflect.Array:
-		if rv.Type().Elem().Implements(validatableType) {
-			return validateSlice(rv)
-		}
-	case reflect.Ptr, reflect.Interface:
-		return Validate(rv.Elem().Interface())
-	}
-
-	return nil
 }
 
 // ValidateWithContext validates the given value with the given context and returns the validation error, if any.
@@ -113,6 +132,10 @@ func Validate(value interface{}, rules ...Rule) error {
 //     for each element call the element value's `ValidateWithContext()`. Return with the validation result.
 //  5. If the value being validated is a map/slice/array, and the element type implements `Validatable`,
 //     for each element call the element value's `Validate()`. Return with the validation result.
+//
+// A pointer or interface is followed to the value it references, for at most 32
+// levels. A value nested more deeply, or one that refers back at itself, is not reached, so it
+// is reported with an internal error rather than as valid. The rules report the same error.
 func ValidateWithContext(ctx context.Context, value interface{}, rules ...Rule) error {
 	for _, rule := range rules {
 		if s, ok := rule.(skipRule); ok && s.skip {
@@ -127,39 +150,54 @@ func ValidateWithContext(ctx context.Context, value interface{}, rules ...Rule) 
 		}
 	}
 
-	rv := reflect.ValueOf(value)
-	if (rv.Kind() == reflect.Ptr || rv.Kind() == reflect.Interface) && rv.IsNil() {
+	return validateValueWithContext(ctx, value)
+}
+
+// validateValueWithContext finds the value that value references through pointers and
+// interfaces, at most maxDerefDepth levels, and validates it if it is validatable or
+// holds validatable elements. A pointer that is still a pointer after that many levels
+// is reported with errDerefDepthExceeded: something validatable may lie beyond it, and a
+// value the library could not reach is not reported as valid.
+func validateValueWithContext(ctx context.Context, value interface{}) error {
+	for depth := 0; ; depth++ {
+		rv := reflect.ValueOf(value)
+		if (rv.Kind() == reflect.Ptr || rv.Kind() == reflect.Interface) && rv.IsNil() {
+			return nil
+		}
+
+		if v, ok := value.(ValidatableWithContext); ok {
+			return v.ValidateWithContext(ctx)
+		}
+
+		if v, ok := value.(Validatable); ok {
+			return v.Validate()
+		}
+
+		switch rv.Kind() {
+		case reflect.Map:
+			if rv.Type().Elem().Implements(validatableWithContextType) {
+				return validateMapWithContext(ctx, rv)
+			}
+			if rv.Type().Elem().Implements(validatableType) {
+				return validateMap(rv)
+			}
+		case reflect.Slice, reflect.Array:
+			if rv.Type().Elem().Implements(validatableWithContextType) {
+				return validateSliceWithContext(ctx, rv)
+			}
+			if rv.Type().Elem().Implements(validatableType) {
+				return validateSlice(rv)
+			}
+		case reflect.Ptr, reflect.Interface:
+			if depth == maxDerefDepth {
+				return errDerefDepthExceeded
+			}
+			value = rv.Elem().Interface()
+			continue
+		}
+
 		return nil
 	}
-
-	if v, ok := value.(ValidatableWithContext); ok {
-		return v.ValidateWithContext(ctx)
-	}
-
-	if v, ok := value.(Validatable); ok {
-		return v.Validate()
-	}
-
-	switch rv.Kind() {
-	case reflect.Map:
-		if rv.Type().Elem().Implements(validatableWithContextType) {
-			return validateMapWithContext(ctx, rv)
-		}
-		if rv.Type().Elem().Implements(validatableType) {
-			return validateMap(rv)
-		}
-	case reflect.Slice, reflect.Array:
-		if rv.Type().Elem().Implements(validatableWithContextType) {
-			return validateSliceWithContext(ctx, rv)
-		}
-		if rv.Type().Elem().Implements(validatableType) {
-			return validateSlice(rv)
-		}
-	case reflect.Ptr, reflect.Interface:
-		return ValidateWithContext(ctx, rv.Elem().Interface())
-	}
-
-	return nil
 }
 
 // validateMap validates a map of validatable elements
