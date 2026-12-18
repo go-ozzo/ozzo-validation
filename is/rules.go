@@ -274,8 +274,8 @@ var (
 const (
 	// mimeRestrictedName is an RFC 6838 §4.2 type or subtype name.
 	mimeRestrictedName = `[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}`
-	// mimeToken is an RFC 9110 §5.6.2 token.
-	mimeToken = "[!#$%&'*+.^_`|~0-9A-Za-z-]+"
+	// mimeTchar is an RFC 9110 §5.6.2 token.
+	mimeTchar = "[!#$%&'*+.^_`|~0-9A-Za-z-]+"
 	// mimeQuotedString is an RFC 9110 §5.6.4 quoted-string; non-ASCII stands for obs-text.
 	mimeQuotedString = `"(?:[^"\\\x00-\x08\x0a-\x1f\x7f]|\\[^\x00-\x08\x0a-\x1f\x7f])*"`
 )
@@ -305,7 +305,7 @@ var (
 	// Type and subtype are RFC 6838 restricted-names (no "*"); the parameter grammar is RFC 7231 §3.1.1.1
 	// and RFC 9110 §5.6.6, minus the empty parameter RFC 9110 allows, as RFC 2045 and RFC 7231 do.
 	reMIMEType = regexp.MustCompile(`^` + mimeRestrictedName + `/` + mimeRestrictedName +
-		`(?:[ \t]*;[ \t]*` + mimeToken + `=(?:` + mimeToken + `|` + mimeQuotedString + `))*$`)
+		`(?:[ \t]*;[ \t]*` + mimeTchar + `=(?:` + mimeTchar + `|` + mimeQuotedString + `))*$`)
 )
 
 func isISBN(value string) bool {
