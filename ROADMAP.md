@@ -1,12 +1,13 @@
 # Roadmap
 
-## Current: v4.6.1
+## Current: v4.7.0
 
-Fixes stack overflows on cyclic values: `Indirect`, `IsEmpty` and `Validate` stop after 32 dereferences; `is.URL`,
-`is.RequestURL` and `is.Origin` reject ports above 65535. See [CHANGELOG.md](CHANGELOG.md).
+Adds `is.MIMEType`, a validator for MIME media types (Content-Type form, optional parameters). See
+[CHANGELOG.md](CHANGELOG.md).
 
 ## Done
 
+- [x] `is.MIMEType` — MIME media types ([#169](https://github.com/go-ozzo/ozzo-validation/issues/169), v4.7.0)
 - [x] `is.EnvVar` — POSIX environment variable names ([#186](https://github.com/go-ozzo/ozzo-validation/issues/186), v4.6.0)
 - [x] Faster `Indirect`: `driver.Valuer` checked with a type assertion (v4.6.0)
 - [x] Performance optimization: struct field offset cache (v4.4.1)
@@ -23,7 +24,6 @@ a field map. Multi-error semantics are a v5 question.
 
 ## Medium Term
 
-- [ ] `is.MIMEType` — MIME media types ([#169](https://github.com/go-ozzo/ozzo-validation/issues/169))
 - [ ] Performance benchmarks in README
 
 ## Long Term

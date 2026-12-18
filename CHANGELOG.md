@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.7.0] - 2026-12-18
+
+### Added
+- `is.MIMEType` (`ErrMIMEType`): validates a MIME media type as used in a Content-Type header — `type/subtype`
+  with optional parameters (`text/html`, `application/vnd.api+json`, `text/html; charset=utf-8`). Type and
+  subtype follow the RFC 6838 restricted-name rules, so wildcards such as `*/*` are rejected; every `;` must
+  introduce a `name=value` parameter with no whitespace around `=`. It checks the syntax only, not whether the
+  type is registered
+  ([#241](https://github.com/go-ozzo/ozzo-validation/pull/241) by
+  [@nguyenvantuan2391996](https://github.com/nguyenvantuan2391996)) — fixes
+  [#169](https://github.com/go-ozzo/ozzo-validation/issues/169).
+
 ## [4.6.1] - 2026-12-18
 
 ### Fixed
