@@ -289,3 +289,12 @@ func TestURLPortRange(t *testing.T) {
 		assertError(t, test.err, err, test.tag)
 	}
 }
+
+// Through the rules a value has already been parsed by govalidator or matched by reOrigin;
+// the helper itself treats an unparsable URL as having no valid port.
+func TestHasValidPort(t *testing.T) {
+	assert.True(t, hasValidPort("http://example.com:80"))
+	assert.True(t, hasValidPort("http://example.com"))
+	assert.False(t, hasValidPort("http://example.com:65536"))
+	assert.False(t, hasValidPort("http://[::1"))
+}
