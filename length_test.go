@@ -45,6 +45,9 @@ func TestLength(t *testing.T) {
 }
 
 func TestRuneLength(t *testing.T) {
+	type displayName string
+	name := displayName("東京")
+
 	var v *string
 	tests := []struct {
 		tag      string
@@ -70,6 +73,10 @@ func TestRuneLength(t *testing.T) {
 		{"t12", 2, 4, &sql.NullString{String: "abc", Valid: true}, ""},
 		{"t13", 2, 3, &sql.NullString{String: "💥💥", Valid: true}, ""},
 		{"t14", 2, 3, &sql.NullString{String: "💥", Valid: true}, "the length must be between 2 and 3"},
+		{"t15", 2, 2, name, ""},
+		{"t16", 2, 2, &name, ""},
+		{"t17", 2, 0, displayName("猫"), "the length must be no less than 2"},
+		{"t18", 6, 6, []byte(name), ""},
 	}
 
 	for _, test := range tests {
