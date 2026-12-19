@@ -63,7 +63,7 @@ func (r LengthRule) Validate(value interface{}) error {
 		l   int
 		err error
 	)
-	if s, ok := value.(string); ok && r.rune {
+	if isString, s, _, _ := StringOrBytes(value); r.rune && isString {
 		l = utf8.RuneCountInString(s)
 	} else if l, err = LengthOfValue(value); err != nil {
 		return err
