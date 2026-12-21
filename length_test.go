@@ -12,6 +12,8 @@ import (
 )
 
 func TestLength(t *testing.T) {
+	type displayName string
+
 	var v *string
 	tests := []struct {
 		tag      string
@@ -35,6 +37,7 @@ func TestLength(t *testing.T) {
 		{"t14", 2, 2, "ab", ""},
 		{"t15", 0, 0, "", ""},
 		{"t16", 0, 0, "ab", "the value must be empty"},
+		{"t17", 6, 6, displayName("東京"), ""},
 	}
 
 	for _, test := range tests {

@@ -60,10 +60,15 @@ func (r LengthRule) Validate(value interface{}) error {
 	}
 
 	var (
-		l   int
-		err error
+		l        int
+		err      error
+		isString bool
+		s        string
 	)
-	if isString, s, _, _ := StringOrBytes(value); r.rune && isString {
+	if r.rune {
+		isString, s, _, _ = StringOrBytes(value)
+	}
+	if isString {
 		l = utf8.RuneCountInString(s)
 	} else if l, err = LengthOfValue(value); err != nil {
 		return err
