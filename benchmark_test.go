@@ -42,6 +42,30 @@ func BenchmarkValidateStruct(b *testing.B) {
 	}
 }
 
+func BenchmarkValidateStructParallel(b *testing.B) {
+	b.ReportAllocs()
+	b.RunParallel(func(pb *testing.PB) {
+		s := benchStruct{
+			Name: "John Doe", Email: "john@example.com", Age: 30,
+			Street: "123 Main St", City: "Springfield", Zip: "12345",
+		}
+		fields := []*FieldRules{
+			Field(&s.Name, Required, Length(1, 100)),
+			Field(&s.Email, Required, Length(5, 255)),
+			Field(&s.Age, Required, Min(1), Max(150)),
+			Field(&s.Street, Required, Length(1, 200)),
+			Field(&s.City, Required, Length(1, 100)),
+			Field(&s.Zip, Required, Match(benchZipRegex)),
+		}
+		for pb.Next() {
+			if err := ValidateStruct(&s, fields...); err != nil {
+				b.Error(err)
+				return
+			}
+		}
+	})
+}
+
 func BenchmarkValidateStruct_Invalid(b *testing.B) {
 	s := benchStruct{}
 

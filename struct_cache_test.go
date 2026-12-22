@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestBuildFieldEntries(t *testing.T) {
@@ -47,50 +48,54 @@ func TestBuildFieldEntries(t *testing.T) {
 }
 
 func TestGetFieldEntries(t *testing.T) {
-	typ := reflect.TypeOf(Struct1{})
-
-	fieldCacheMu.Lock()
-	delete(fieldCache, typ)
-	fieldCacheMu.Unlock()
+	type CacheStruct struct{ Name string }
+	typ := reflect.TypeOf(CacheStruct{})
 
 	entries := getFieldEntries(typ)
-	assert.NotEmpty(t, entries)
+	require.NotEmpty(t, entries)
 
-	fieldCacheMu.RLock()
-	cached, ok := fieldCache[typ]
-	fieldCacheMu.RUnlock()
+	cached, ok := loadFieldCache()[typ]
 	assert.True(t, ok)
 	assert.Equal(t, entries, cached)
 
-	// a second call must hit the cache and return the same data
+	// A second call must hit the cache and return the same data.
 	again := getFieldEntries(typ)
-	assert.Equal(t, entries, again)
+	require.NotEmpty(t, again)
+	assert.Same(t, &entries[0], &again[0])
 }
 
 func TestGetFieldEntries_Concurrent(t *testing.T) {
 	type ConcurrentCacheStruct struct {
 		A, B, C, D, E int
 	}
-	typ := reflect.TypeOf(ConcurrentCacheStruct{})
-
-	fieldCacheMu.Lock()
-	delete(fieldCache, typ)
-	fieldCacheMu.Unlock()
+	type OtherCacheStruct struct {
+		Name string
+	}
+	types := []reflect.Type{reflect.TypeOf(ConcurrentCacheStruct{}), reflect.TypeOf(OtherCacheStruct{})}
 
 	const goroutines = 50
 	var wg sync.WaitGroup
 	results := make([][]fieldCacheEntry, goroutines)
+	start := make(chan struct{})
 	for i := 0; i < goroutines; i++ {
 		wg.Add(1)
 		go func(i int) {
 			defer wg.Done()
-			results[i] = getFieldEntries(typ)
+			<-start
+			results[i] = getFieldEntries(types[i%len(types)])
 		}(i)
 	}
+	close(start)
 	wg.Wait()
 
-	for i := 1; i < goroutines; i++ {
-		assert.Equal(t, results[0], results[i])
+	for i := range results {
+		expected := results[i%len(types)]
+		require.NotEmpty(t, expected)
+		require.NotEmpty(t, results[i])
+		assert.Same(t, &expected[0], &results[i][0])
+	}
+	for i, typ := range types {
+		assert.Equal(t, results[i], loadFieldCache()[typ])
 	}
 }
 
@@ -120,4 +125,16 @@ func TestFindStructFieldCached(t *testing.T) {
 	v3 := reflect.ValueOf(&s3).Elem()
 	assert.NotNil(t, findStructFieldCached(v3, reflect.ValueOf(&s3.Struct2)))
 	assert.Nil(t, findStructFieldCached(v3, reflect.ValueOf(&s3.Field21)))
+}
+
+func BenchmarkGetFieldEntriesParallel(b *testing.B) {
+	typ := reflect.TypeOf(Struct1{})
+	getFieldEntries(typ)
+	b.ReportAllocs()
+	b.ResetTimer()
+	b.RunParallel(func(pb *testing.PB) {
+		for pb.Next() {
+			getFieldEntries(typ)
+		}
+	})
 }
