@@ -190,3 +190,19 @@ func TestMapInterfaceKeys(t *testing.T) {
 	err = Validate(m, DynamicMap(Key(holder{v: []int{1}}, Required)))
 	assert.EqualError(t, err, "{[1]}: key not the correct type.")
 }
+
+func TestMapUnhashableKey(t *testing.T) {
+	m := map[interface{}]interface{}{"A": "abc"}
+	assert.EqualError(t, Validate(m, Map(Key("A"), Key([]int{1}, Required))), "[1]: key not the correct type.")
+
+	type holder struct{ v interface{} }
+	assert.EqualError(t, Validate(m, Map(Key("A"), Key(holder{v: []int{1}}))), "{[1]}: key not the correct type.")
+}
+
+func TestMapNilKey(t *testing.T) {
+	assert.NoError(t, Validate(map[interface{}]string{nil: "abc"}, Map(Key(nil, Required))))
+	assert.NoError(t, Validate(map[*int]string{nil: "abc"}, Map(Key(nil, Required))))
+	assert.EqualError(t, Validate(map[interface{}]string{}, Map(Key(nil))), "<nil>: required key is missing.")
+	assert.NoError(t, Validate(map[interface{}]string{}, Map(OptionalKey(nil))))
+	assert.EqualError(t, Validate(map[string]string{}, Map(Key(nil))), "<nil>: key not the correct type.")
+}

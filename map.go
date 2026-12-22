@@ -80,14 +80,24 @@ func (r MapRule) Validate(m interface{}) error {
 	return r.ValidateWithContext(nil, m)
 }
 
+// mapRuleKey returns an assignable, comparable map key, or an invalid Value.
+func mapRuleKey(key interface{}, kt reflect.Type) reflect.Value {
+	kv := reflect.ValueOf(key)
+	if !kv.IsValid() {
+		switch kt.Kind() {
+		case reflect.Interface, reflect.Ptr, reflect.Chan, reflect.UnsafePointer:
+			kv = reflect.Zero(kt)
+		}
+	}
+	if !kv.IsValid() || !kv.Type().AssignableTo(kt) || !kv.Comparable() {
+		return reflect.Value{}
+	}
+	return kv
+}
+
 // validateMapKey validates a single map key against its rules, returning the
 // resulting error, or nil if the key is valid (or optional and missing).
-func validateMapKey(ctx context.Context, value reflect.Value, kt reflect.Type, kr *KeyRules) error {
-	kv := reflect.ValueOf(kr.key)
-	if !kv.Type().AssignableTo(kt) || !kv.Comparable() {
-		return ErrKeyWrongType
-	}
-
+func validateMapKey(ctx context.Context, value, kv reflect.Value, kr *KeyRules) error {
 	vv := value.MapIndex(kv)
 	if !vv.IsValid() {
 		if kr.optional {
@@ -158,7 +168,12 @@ func (r MapRule) ValidateWithContext(ctx context.Context, m interface{}) error {
 	}
 
 	for _, kr := range r.keys {
-		err := validateMapKey(ctx, value, kt, kr)
+		kv := mapRuleKey(kr.key, kt)
+		if !kv.IsValid() {
+			errs[getErrorKeyName(kr.key)] = ErrKeyWrongType
+			continue
+		}
+		err := validateMapKey(ctx, value, kv, kr)
 		if err != nil {
 			if ie, ok := err.(InternalError); ok && ie.InternalError() != nil {
 				return err
@@ -166,7 +181,7 @@ func (r MapRule) ValidateWithContext(ctx context.Context, m interface{}) error {
 			errs[getErrorKeyName(kr.key)] = err
 		}
 		if !r.allowExtraKeys {
-			delete(extraKeys, kr.key)
+			delete(extraKeys, kv.Interface())
 		}
 	}
 
