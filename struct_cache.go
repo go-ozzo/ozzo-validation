@@ -1,8 +1,10 @@
 package validation
 
 import (
+	"maps"
 	"reflect"
 	"sync"
+	"sync/atomic"
 )
 
 type fieldCacheEntry struct {
@@ -11,27 +13,36 @@ type fieldCacheEntry struct {
 }
 
 var (
-	fieldCacheMu sync.RWMutex
-	fieldCache   = make(map[reflect.Type][]fieldCacheEntry)
+	fieldCacheMu sync.Mutex
+	// Published maps are immutable. Only cache misses take the writer lock.
+	fieldCache atomic.Pointer[map[reflect.Type][]fieldCacheEntry]
 )
 
+func loadFieldCache() map[reflect.Type][]fieldCacheEntry {
+	if snapshot := fieldCache.Load(); snapshot != nil {
+		return *snapshot
+	}
+	return nil
+}
+
 func getFieldEntries(structType reflect.Type) []fieldCacheEntry {
-	fieldCacheMu.RLock()
-	entries, ok := fieldCache[structType]
-	fieldCacheMu.RUnlock()
-	if ok {
+	if entries, ok := loadFieldCache()[structType]; ok {
 		return entries
 	}
 
 	fieldCacheMu.Lock()
 	defer fieldCacheMu.Unlock()
 
-	if entries, ok = fieldCache[structType]; ok {
+	cache := loadFieldCache()
+	if entries, ok := cache[structType]; ok {
 		return entries
 	}
 
-	entries = buildFieldEntries(structType, 0)
-	fieldCache[structType] = entries
+	entries := buildFieldEntries(structType, 0)
+	next := make(map[reflect.Type][]fieldCacheEntry, len(cache)+1)
+	maps.Copy(next, cache)
+	next[structType] = entries
+	fieldCache.Store(&next)
 	return entries
 }
 
