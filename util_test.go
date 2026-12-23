@@ -85,6 +85,26 @@ func TestStringOrBytes(t *testing.T) {
 	}
 }
 
+func TestDefinedByteSlice(t *testing.T) {
+	type payload []byte
+	data := payload("abc")
+
+	s, err := EnsureString(data)
+	assert.NoError(t, err)
+	assert.Equal(t, "abc", s)
+
+	isString, _, isBytes, bs := StringOrBytes(data)
+	assert.False(t, isString)
+	assert.True(t, isBytes)
+	assert.Equal(t, []byte("abc"), bs)
+
+	rule := Match(regexp.MustCompile("^abc$"))
+	assert.NoError(t, rule.Validate(data))
+	assert.Error(t, rule.Validate(payload("xyz")))
+	assert.NoError(t, rule.Validate(payload(nil)))
+	assert.Error(t, rule.Validate([]int{97, 98, 99}))
+}
+
 func TestLengthOfValue(t *testing.T) {
 	var a [3]int
 
