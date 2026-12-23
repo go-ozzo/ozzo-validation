@@ -12,20 +12,16 @@ import (
 	"time"
 )
 
-var (
-	bytesType = reflect.TypeOf([]byte(nil))
-)
-
 // EnsureString ensures the given value is a string.
 // If the value is a byte slice, it will be typecast into a string.
 // An error is returned otherwise.
 func EnsureString(value interface{}) (string, error) {
-	v := reflect.ValueOf(value)
-	if v.Kind() == reflect.String {
-		return v.String(), nil
+	isString, str, isBytes, bs := StringOrBytes(value)
+	if isString {
+		return str, nil
 	}
-	if v.Kind() == reflect.Slice && v.Type() == bytesType {
-		return string(v.Interface().([]byte)), nil
+	if isBytes {
+		return string(bs), nil
 	}
 	return "", errors.New("must be either a string or byte slice")
 }
@@ -37,8 +33,8 @@ func StringOrBytes(value interface{}) (isString bool, str string, isBytes bool, 
 	if v.Kind() == reflect.String {
 		str = v.String()
 		isString = true
-	} else if v.Kind() == reflect.Slice && v.Type() == bytesType {
-		bs = v.Interface().([]byte)
+	} else if v.Kind() == reflect.Slice && v.Type().Elem().Kind() == reflect.Uint8 {
+		bs = v.Bytes()
 		isBytes = true
 	}
 	return
