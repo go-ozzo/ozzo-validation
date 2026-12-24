@@ -319,3 +319,26 @@ func TestHasValidPort(t *testing.T) {
 	assert.False(t, hasValidPort("http://example.com:65536"))
 	assert.False(t, hasValidPort("http://[::1"))
 }
+
+func TestUUIDCase(t *testing.T) {
+	tests := []struct {
+		tag  string
+		rule validation.Rule
+		uuid string
+	}{
+		{"UUID", UUID, "a987fbc9-4bed-1078-cf07-9141ba07c9f1"},
+		{"UUIDv3", UUIDv3, "b987fbc9-4bed-3078-cf07-9141ba07c9f3"},
+		{"UUIDv4", UUIDv4, "57b73598-8764-4ad0-a76a-679bb6640eb1"},
+		{"UUIDv5", UUIDv5, "987fbc97-4bed-5078-af07-9141ba07c9f3"},
+		{"UUIDv7", UUIDv7, "01890a5d-a4cc-7b6b-b000-0000000000ff"},
+	}
+
+	for _, test := range tests {
+		upper := strings.ToUpper(test.uuid)
+		mixed := test.uuid[:18] + upper[18:]
+		for _, value := range []string{test.uuid, upper, mixed} {
+			assert.NoError(t, test.rule.Validate(value), "%s: %s", test.tag, value)
+		}
+		assert.Error(t, test.rule.Validate(strings.Replace(upper, "9", "G", 1)), test.tag)
+	}
+}

@@ -178,15 +178,15 @@ var (
 	// Float validates if a string is a floating point number
 	Float = validation.NewStringRuleWithError(govalidator.IsFloat, ErrFloat)
 	// UUIDv3 validates if a string is a valid version 3 UUID
-	UUIDv3 = validation.NewStringRuleWithError(govalidator.IsUUIDv3, ErrUUIDv3)
+	UUIDv3 = validation.NewStringRuleWithError(anyCase(govalidator.IsUUIDv3), ErrUUIDv3)
 	// UUIDv4 validates if a string is a valid version 4 UUID
-	UUIDv4 = validation.NewStringRuleWithError(govalidator.IsUUIDv4, ErrUUIDv4)
+	UUIDv4 = validation.NewStringRuleWithError(anyCase(govalidator.IsUUIDv4), ErrUUIDv4)
 	// UUIDv5 validates if a string is a valid version 5 UUID
-	UUIDv5 = validation.NewStringRuleWithError(govalidator.IsUUIDv5, ErrUUIDv5)
+	UUIDv5 = validation.NewStringRuleWithError(anyCase(govalidator.IsUUIDv5), ErrUUIDv5)
 	// UUIDv7 validates if a string is a valid version 7 UUID
-	UUIDv7 = validation.NewStringRuleWithError(isUUIDv7, ErrUUIDv7)
+	UUIDv7 = validation.NewStringRuleWithError(anyCase(isUUIDv7), ErrUUIDv7)
 	// UUID validates if a string is a valid UUID
-	UUID = validation.NewStringRuleWithError(govalidator.IsUUID, ErrUUID)
+	UUID = validation.NewStringRuleWithError(anyCase(govalidator.IsUUID), ErrUUID)
 	// ULID validates if a string is a valid ULID
 	ULID = validation.NewStringRuleWithError(govalidator.IsULID, ErrULID)
 	// CreditCard validates if a string is a valid credit card number
@@ -384,6 +384,14 @@ func isOrigin(value string) bool {
 	return reOrigin.MatchString(value) && hasValidPort(value)
 }
 
+// anyCase makes a UUID check that knows lower case digits only accept upper case ones too.
+// RFC 9562 §4: a UUID is written in lower case, but is case-insensitive on input.
+func anyCase(isUUID func(string) bool) func(string) bool {
+	return func(value string) bool {
+		return isUUID(strings.ToLower(value))
+	}
+}
+
 func isUUIDv7(value string) bool {
 	if !govalidator.IsUUID(value) {
 		return false
@@ -398,8 +406,7 @@ func isUUIDv7(value string) bool {
 	}
 
 	variantChar := value[19]
-	if variantChar != '8' && variantChar != '9' && variantChar != 'a' && variantChar != 'b' &&
-		variantChar != 'A' && variantChar != 'B' {
+	if variantChar != '8' && variantChar != '9' && variantChar != 'a' && variantChar != 'b' {
 		return false
 	}
 
