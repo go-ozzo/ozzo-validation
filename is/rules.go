@@ -175,8 +175,9 @@ var (
 	RGBColor = validation.NewStringRuleWithError(govalidator.IsRGBcolor, ErrRGBColor)
 	// Int validates if a string is a valid integer number
 	Int = validation.NewStringRuleWithError(govalidator.IsInt, ErrInt)
-	// Float validates if a string is a floating point number
-	Float = validation.NewStringRuleWithError(govalidator.IsFloat, ErrFloat)
+	// Float validates if a string is a decimal floating point number, with an optional sign and exponent
+	// (e.g. "1", "-1.5", ".5", "2e-3").
+	Float = validation.NewStringRuleWithError(isFloat, ErrFloat)
 	// UUIDv3 validates if a string is a valid version 3 UUID
 	UUIDv3 = validation.NewStringRuleWithError(govalidator.IsUUIDv3, ErrUUIDv3)
 	// UUIDv4 validates if a string is a valid version 4 UUID
@@ -282,6 +283,8 @@ const (
 
 var (
 	reDigit = regexp.MustCompile("^[0-9]+$")
+	// reFloat needs a digit before the exponent, on either side of the decimal point.
+	reFloat = regexp.MustCompile(`^[-+]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][-+]?[0-9]+)?$`)
 	// Subdomain regex source: https://stackoverflow.com/a/7933253
 	reSubdomain = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9\-]{0,61}[A-Za-z0-9])?$`)
 	// E164 regex source: https://www.twilio.com/docs/glossary/what-e164
@@ -314,6 +317,10 @@ func isISBN(value string) bool {
 
 func isDigit(value string) bool {
 	return reDigit.MatchString(value)
+}
+
+func isFloat(value string) bool {
+	return reFloat.MatchString(value)
 }
 
 // maxPort is the highest port number; a URL port is in 0-maxPort.
