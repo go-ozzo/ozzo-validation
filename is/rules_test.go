@@ -319,3 +319,12 @@ func TestHasValidPort(t *testing.T) {
 	assert.False(t, hasValidPort("http://example.com:65536"))
 	assert.False(t, hasValidPort("http://[::1"))
 }
+
+func TestFloat(t *testing.T) {
+	for _, value := range []string{"0", "1", "+1", "-1", "1.", "1.5", "-1.5", ".5", "-.5", "+.5", "1e5", "1.5E-3", "-.5e+3"} {
+		assert.NoError(t, Float.Validate(value), value)
+	}
+	for _, value := range []string{".", "-", "+.", "e5", ".e5", "-e5", "1e", "1.2.3", "1 ", "0x1p2", "NaN", "Inf"} {
+		assert.Error(t, Float.Validate(value), value)
+	}
+}
