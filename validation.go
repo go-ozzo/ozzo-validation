@@ -200,14 +200,34 @@ func validateValueWithContext(ctx context.Context, value interface{}) error {
 	}
 }
 
+// isNilValidatable reports whether v is a nil pointer or a nil interface (including an
+// interface holding a typed nil pointer). Collection element validation skips these instead
+// of calling Validate on a nil pointer, matching top-level Validate and ValidateWithContext.
+func isNilValidatable(v reflect.Value) bool {
+	switch v.Kind() {
+	case reflect.Ptr:
+		return v.IsNil()
+	case reflect.Interface:
+		if v.IsNil() {
+			return true
+		}
+		elem := v.Elem()
+		return elem.Kind() == reflect.Ptr && elem.IsNil()
+	default:
+		return false
+	}
+}
+
 // validateMap validates a map of validatable elements
 func validateMap(rv reflect.Value) error {
 	errs := Errors{}
 	for _, key := range rv.MapKeys() {
-		if mv := rv.MapIndex(key).Interface(); mv != nil {
-			if err := mv.(Validatable).Validate(); err != nil {
-				errs[fmt.Sprintf("%v", key.Interface())] = err
-			}
+		mv := rv.MapIndex(key)
+		if isNilValidatable(mv) {
+			continue
+		}
+		if err := mv.Interface().(Validatable).Validate(); err != nil {
+			errs[fmt.Sprintf("%v", key.Interface())] = err
 		}
 	}
 	if len(errs) > 0 {
@@ -220,10 +240,12 @@ func validateMap(rv reflect.Value) error {
 func validateMapWithContext(ctx context.Context, rv reflect.Value) error {
 	errs := Errors{}
 	for _, key := range rv.MapKeys() {
-		if mv := rv.MapIndex(key).Interface(); mv != nil {
-			if err := mv.(ValidatableWithContext).ValidateWithContext(ctx); err != nil {
-				errs[fmt.Sprintf("%v", key.Interface())] = err
-			}
+		mv := rv.MapIndex(key)
+		if isNilValidatable(mv) {
+			continue
+		}
+		if err := mv.Interface().(ValidatableWithContext).ValidateWithContext(ctx); err != nil {
+			errs[fmt.Sprintf("%v", key.Interface())] = err
 		}
 	}
 	if len(errs) > 0 {
@@ -237,10 +259,12 @@ func validateSlice(rv reflect.Value) error {
 	errs := Errors{}
 	l := rv.Len()
 	for i := 0; i < l; i++ {
-		if ev := rv.Index(i).Interface(); ev != nil {
-			if err := ev.(Validatable).Validate(); err != nil {
-				errs[strconv.Itoa(i)] = err
-			}
+		ev := rv.Index(i)
+		if isNilValidatable(ev) {
+			continue
+		}
+		if err := ev.Interface().(Validatable).Validate(); err != nil {
+			errs[strconv.Itoa(i)] = err
 		}
 	}
 	if len(errs) > 0 {
@@ -254,10 +278,12 @@ func validateSliceWithContext(ctx context.Context, rv reflect.Value) error {
 	errs := Errors{}
 	l := rv.Len()
 	for i := 0; i < l; i++ {
-		if ev := rv.Index(i).Interface(); ev != nil {
-			if err := ev.(ValidatableWithContext).ValidateWithContext(ctx); err != nil {
-				errs[strconv.Itoa(i)] = err
-			}
+		ev := rv.Index(i)
+		if isNilValidatable(ev) {
+			continue
+		}
+		if err := ev.Interface().(ValidatableWithContext).ValidateWithContext(ctx); err != nil {
+			errs[strconv.Itoa(i)] = err
 		}
 	}
 	if len(errs) > 0 {
