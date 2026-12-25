@@ -323,3 +323,105 @@ func TestValidateFailsClosedOnCyclicValues(t *testing.T) {
 		})
 	}
 }
+
+type ptrValidatable struct {
+	A string
+}
+
+func (p *ptrValidatable) Validate() error {
+	return ValidateStruct(p, Field(&p.A, Required))
+}
+
+type ptrValidatableWithContext struct {
+	A string
+}
+
+func (p *ptrValidatableWithContext) ValidateWithContext(ctx context.Context) error {
+	return ValidateStructWithContext(ctx, p, Field(&p.A, Required))
+}
+
+type validatableSlice []string
+
+func (s validatableSlice) Validate() error {
+	if s == nil {
+		return errors.New("nil slice")
+	}
+	return nil
+}
+
+type validatableSliceWithContext []string
+
+func (s validatableSliceWithContext) ValidateWithContext(context.Context) error {
+	if s == nil {
+		return errors.New("nil slice")
+	}
+	return nil
+}
+
+func TestValidateNilValidatableElements(t *testing.T) {
+	ctx := context.Background()
+
+	tests := []struct {
+		tag            string
+		value          interface{}
+		err            string
+		errWithContext string
+	}{
+		// Slices of pointers
+		{"slice_val_recv_only_nil", []*Model3{nil}, "", ""},
+		{"slice_val_recv_mixed", []*Model3{nil, {A: "bad"}, {A: "abc"}}, "1: (A: error abc.).", "1: (A: error abc.)."},
+		{"slice_ptr_recv_only_nil", []*ptrValidatable{nil}, "", ""},
+		{"slice_ptr_recv_mixed", []*ptrValidatable{nil, {A: ""}, {A: "ok"}}, "1: (A: cannot be blank.).", "1: (A: cannot be blank.)."},
+		{"slice_ctx_val_recv_only_nil", []*Model4{nil}, "", ""},
+		{"slice_ctx_val_recv_mixed", []*Model4{nil, {A: "bad"}, {A: "abc"}}, "", "1: (A: error abc.)."},
+		{"slice_ctx_ptr_recv_mixed", []*ptrValidatableWithContext{nil, {A: ""}, {A: "ok"}}, "", "1: (A: cannot be blank.)."},
+
+		// Arrays of pointers
+		{"array_val_recv", [2]*Model3{nil, {A: "bad"}}, "1: (A: error abc.).", "1: (A: error abc.)."},
+		{"array_ctx_val_recv", [2]*Model4{nil, {A: "bad"}}, "", "1: (A: error abc.)."},
+
+		// Maps of pointers
+		{"map_val_recv_only_nil", map[string]*Model3{"a": nil}, "", ""},
+		{"map_val_recv_mixed", map[string]*Model3{"a": nil, "b": {A: "bad"}, "c": {A: "abc"}}, "b: (A: error abc.).", "b: (A: error abc.)."},
+		{"map_ptr_recv_mixed", map[string]*ptrValidatable{"a": nil, "b": {A: ""}}, "b: (A: cannot be blank.).", "b: (A: cannot be blank.)."},
+		{"map_ctx_val_recv_mixed", map[string]*Model4{"a": nil, "b": {A: "bad"}}, "", "b: (A: error abc.)."},
+		{"map_ctx_ptr_recv_mixed", map[string]*ptrValidatableWithContext{"a": nil, "b": {A: ""}}, "", "b: (A: cannot be blank.)."},
+
+		// Slices and maps of interfaces containing untyped nil and typed nil pointers
+		{"slice_iface", []Validatable{nil, (*Model3)(nil), (*ptrValidatable)(nil), &Model3{A: "bad"}}, "3: (A: error abc.).", "3: (A: error abc.)."},
+		{"map_iface", map[string]Validatable{"a": nil, "b": (*Model3)(nil), "c": (*ptrValidatable)(nil), "d": &Model3{A: "bad"}}, "d: (A: error abc.).", "d: (A: error abc.)."},
+		{"slice_ctx_iface", []ValidatableWithContext{nil, (*Model4)(nil), (*ptrValidatableWithContext)(nil), &Model4{A: "bad"}}, "", "3: (A: error abc.)."},
+		{"map_ctx_iface", map[string]ValidatableWithContext{"a": nil, "b": (*Model4)(nil), "c": (*ptrValidatableWithContext)(nil), "d": &Model4{A: "bad"}}, "", "d: (A: error abc.)."},
+
+		// Non-pointer nilable types implementing Validatable are still validated, matching top-level Validate
+		{"slice_nil_validatable_slice", []validatableSlice{nil}, "0: nil slice.", "0: nil slice."},
+		{"slice_iface_nil_validatable_slice", []Validatable{validatableSlice(nil)}, "0: nil slice.", "0: nil slice."},
+		{"map_nil_validatable_slice", map[string]validatableSlice{"a": nil}, "a: nil slice.", "a: nil slice."},
+		{"slice_ctx_nil_validatable_slice", []validatableSliceWithContext{nil}, "", "0: nil slice."},
+		{"slice_ctx_iface_nil_validatable_slice", []ValidatableWithContext{validatableSliceWithContext(nil)}, "", "0: nil slice."},
+		{"map_ctx_nil_validatable_slice", map[string]validatableSliceWithContext{"a": nil}, "", "a: nil slice."},
+	}
+
+	for _, test := range tests {
+		t.Run(test.tag, func(t *testing.T) {
+			assertError(t, test.err, Validate(test.value), test.tag)
+			assertError(t, test.errWithContext, ValidateWithContext(ctx, test.value), test.tag)
+		})
+	}
+
+	// Struct fields holding slices/maps of pointers (e.g. unmarshaled from JSON with null elements)
+	type holder struct {
+		Items []*Model3
+		ByKey map[string]*Model3
+	}
+	h := holder{
+		Items: []*Model3{nil, {A: "bad"}},
+		ByKey: map[string]*Model3{"a": nil, "b": {A: "abc"}},
+	}
+	err := ValidateStruct(&h, Field(&h.Items), Field(&h.ByKey))
+	assertError(t, "Items: (1: (A: error abc.).).", err, "struct_fields")
+
+	// Explicit Each(NotNil) still rejects nil elements alongside invalid non-nil ones
+	err = ValidateStruct(&h, Field(&h.Items, Each(NotNil)))
+	assertError(t, "Items: (0: is required; 1: (A: error abc.).).", err, "struct_field_each_not_nil")
+}
