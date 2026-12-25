@@ -37,6 +37,14 @@ func (r MultipleOfRule) ErrorObject(err Error) MultipleOfRule {
 
 // Validate checks if the value is a multiple of the "base" value.
 func (r MultipleOfRule) Validate(value interface{}) error {
+	value, isNil, tooDeep := indirect(value)
+	if tooDeep {
+		return errDerefDepthExceeded
+	}
+	if isNil {
+		return nil
+	}
+
 	rv := reflect.ValueOf(r.base)
 	switch rv.Kind() {
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
