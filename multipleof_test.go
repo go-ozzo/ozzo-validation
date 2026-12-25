@@ -5,6 +5,7 @@
 package validation
 
 import (
+	"database/sql"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -23,6 +24,20 @@ func TestMultipleOf(t *testing.T) {
 	assert.Equal(t, "must be multiple of 10", r3.Validate(uint(11)).Error())
 	assert.Equal(t, nil, r3.Validate(uint(20)))
 	assert.Equal(t, "cannot convert float32 to uint64", r3.Validate(float32(20)).Error())
+}
+
+func TestMultipleOf_Pointer(t *testing.T) {
+	ten, eleven, uten := 10, 11, uint(10)
+	assert.NoError(t, MultipleOf(10).Validate(&ten))
+	assert.EqualError(t, MultipleOf(10).Validate(&eleven), "must be multiple of 10")
+	assert.NoError(t, MultipleOf(uint(5)).Validate(&uten))
+	assert.NoError(t, MultipleOf(10).Validate((*int)(nil)))
+	assert.NoError(t, MultipleOf(10).Validate(nil))
+	assert.EqualError(t, MultipleOf(10).Validate(sql.NullInt64{Int64: 11, Valid: true}), "must be multiple of 10")
+	assert.NoError(t, MultipleOf(10).Validate(sql.NullInt64{}))
+
+	order := struct{ Packs, Extra *int }{Packs: &ten}
+	assert.NoError(t, ValidateStruct(&order, Field(&order.Packs, MultipleOf(5)), Field(&order.Extra, MultipleOf(5))))
 }
 
 func TestMultipleOfZero(t *testing.T) {
