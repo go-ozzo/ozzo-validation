@@ -195,10 +195,13 @@ func (es Errors) sortedKeys() []string {
 	return keys
 }
 
-// MarshalJSON converts the Errors into a valid JSON.
+// MarshalJSON encodes the field errors as a JSON object, skipping nil entries.
 func (es Errors) MarshalJSON() ([]byte, error) {
 	errs := map[string]interface{}{}
 	for key, err := range es {
+		if err == nil {
+			continue
+		}
 		if ms, ok := err.(json.Marshaler); ok {
 			errs[key] = ms
 		} else {

@@ -5,6 +5,7 @@
 package validation
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strconv"
@@ -219,6 +220,22 @@ func TestErrors_MarshalMessage(t *testing.T) {
 	errsJSON, err := errs.MarshalJSON()
 	assert.Nil(t, err)
 	assert.Equal(t, "{\"A\":\"A1\",\"B\":{\"2\":\"B1\"}}", string(errsJSON))
+}
+
+func TestErrors_MarshalJSONSkipsNil(t *testing.T) {
+	errs := Errors{"name": Validate("Ada", Required)}
+	data, err := json.Marshal(errs)
+	assert.NoError(t, err)
+	assert.Equal(t, `{}`, string(data))
+	assert.Contains(t, errs, "name")
+
+	errs["address"] = Errors{
+		"city": Validate("Paris", Required),
+		"zip":  Validate("", Required),
+	}
+	data, err = json.Marshal(errs)
+	assert.NoError(t, err)
+	assert.Equal(t, `{"address":{"zip":"cannot be blank"}}`, string(data))
 }
 
 func TestErrors_Filter(t *testing.T) {
