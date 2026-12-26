@@ -33,7 +33,7 @@ func (r MatchRule) Validate(value interface{}) error {
 	if tooDeep {
 		return errDerefDepthExceeded
 	}
-	if isNil {
+	if isNil || IsEmpty(value) {
 		return nil
 	}
 
