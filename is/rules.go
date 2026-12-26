@@ -7,6 +7,7 @@ package is
 
 import (
 	"mime"
+	"net"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -291,7 +292,8 @@ var (
 	// support lookarounds. More info: https://stackoverflow.com/a/38935027
 	reDomain = regexp.MustCompile(`^(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+(?:[a-zA-Z]{1,63}|(?i:xn--[a-z0-9]{1,59}))$`)
 	// Origin regex: scheme + host + optional port, no path. Labels must not start/end with hyphen.
-	reOrigin = regexp.MustCompile(`^https?://([a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?\.)*[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(:\d{1,5})?$`)
+	// The host may also be a bracketed IP literal (e.g. [::1]); isOrigin checks that it parses as an IP.
+	reOrigin = regexp.MustCompile(`^https?://(?:\[[0-9A-Fa-f:.]+\]|(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?\.)*[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?)(?::\d{1,5})?$`)
 	// reLatitude and reLongitude are the decimal-degree patterns of govalidator (IsLatitude, IsLongitude),
 	// which is.Latitude and is.Longitude used up to v4.4.1. Kept identical so string inputs validate as before.
 	reLatitude  = regexp.MustCompile(`^[-+]?([1-8]?\d(\.\d+)?|90(\.0+)?)$`)
@@ -381,7 +383,58 @@ func isOrigin(value string) bool {
 	if len(value) > 255 {
 		return false
 	}
-	return reOrigin.MatchString(value) && hasValidPort(value)
+	if !reOrigin.MatchString(value) {
+		return false
+	}
+	u, err := url.Parse(value)
+	if err != nil {
+		return false
+	}
+	host := u.Hostname()
+	switch {
+	case strings.Contains(host, ":"):
+		// A bracketed IP literal: reOrigin only checks its shape, so
+		// [12345::] and [::ffff:999.1.1.1] must still be rejected here.
+		if net.ParseIP(host) == nil {
+			return false
+		}
+	case isDottedNumericHost(host) && !isValidIPv4(host):
+		// A host made only of digits and dots is an IPv4 address, not a
+		// DNS name: 999.999.999.999 and 1.2.3.4.5 are not valid origins.
+		return false
+	}
+	return hasValidPort(value)
+}
+
+// isDottedNumericHost reports whether host consists only of digits and dots
+// and contains at least one dot.
+func isDottedNumericHost(host string) bool {
+	if !strings.Contains(host, ".") {
+		return false
+	}
+	for _, c := range host {
+		if (c < '0' || c > '9') && c != '.' {
+			return false
+		}
+	}
+	return true
+}
+
+// isValidIPv4 reports whether host is four decimal octets in 0-255. Leading
+// zeros are tolerated, as they were when such hosts matched reOrigin as
+// ordinary labels.
+func isValidIPv4(host string) bool {
+	parts := strings.Split(host, ".")
+	if len(parts) != 4 {
+		return false
+	}
+	for _, part := range parts {
+		n, err := strconv.Atoi(part)
+		if err != nil || n > 255 {
+			return false
+		}
+	}
+	return true
 }
 
 func isUUIDv7(value string) bool {

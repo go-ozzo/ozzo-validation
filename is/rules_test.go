@@ -319,3 +319,34 @@ func TestHasValidPort(t *testing.T) {
 	assert.False(t, hasValidPort("http://example.com:65536"))
 	assert.False(t, hasValidPort("http://[::1"))
 }
+
+// An origin host may be an IP literal: IPv6 literals are bracketed
+// (http://[::1]:3000), and a dotted numeric host is an IPv4 address, so
+// 999.999.999.999 is not a valid origin even though its labels match.
+func TestOriginIPLiteral(t *testing.T) {
+	tests := []struct {
+		tag   string
+		value string
+		err   string
+	}{
+		{"Origin_ipv6_loopback", "http://[::1]", ""},
+		{"Origin_ipv6_port", "http://[::1]:3000", ""},
+		{"Origin_ipv6_global", "https://[2001:db8::1]:8443", ""},
+		{"Origin_ipv6_uppercase", "https://[2001:DB8::1]", ""},
+		{"Origin_ipv4_mapped_ipv6", "http://[::ffff:127.0.0.1]:8080", ""},
+		{"Origin_ipv6_port_above_max", "http://[::1]:65536", "must be a valid origin"},
+		{"Origin_ipv6_bad_group", "http://[12345::]", "must be a valid origin"},
+		{"Origin_ipv6_bad_embedded_ipv4", "http://[::ffff:999.1.1.1]", "must be a valid origin"},
+		{"Origin_ipv6_future_literal", "http://[v1.fe]", "must be a valid origin"},
+		{"Origin_ipv6_unbracketed", "http://::1", "must be a valid origin"},
+		{"Origin_ipv4", "https://127.0.0.1:8080", ""},
+		{"Origin_ipv4_octet_above_max", "http://999.999.999.999", "must be a valid origin"},
+		{"Origin_ipv4_first_octet_above_max", "http://256.1.1.1", "must be a valid origin"},
+		{"Origin_ipv4_five_parts", "http://1.2.3.4.5", "must be a valid origin"},
+		{"Origin_ipv4_three_parts", "http://1.2.3", "must be a valid origin"},
+	}
+	for _, test := range tests {
+		err := Origin.Validate(test.value)
+		assertError(t, test.err, err, test.tag)
+	}
+}
