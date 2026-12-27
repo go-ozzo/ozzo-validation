@@ -33,7 +33,7 @@ func (r EachRule) Validate(value interface{}) error {
 
 // ValidateWithContext loops through the given iterable and calls the Ozzo ValidateWithContext() method for each value.
 func (r EachRule) ValidateWithContext(ctx context.Context, value interface{}) error {
-	errs := Errors{}
+	var errs Errors
 
 	v := reflect.ValueOf(value)
 	switch v.Kind() {
@@ -47,6 +47,9 @@ func (r EachRule) ValidateWithContext(ctx context.Context, value interface{}) er
 				err = ValidateWithContext(ctx, val, r.rules...)
 			}
 			if err != nil {
+				if errs == nil {
+					errs = Errors{}
+				}
 				errs[getIterableString(k)] = err
 			}
 		}
@@ -60,6 +63,9 @@ func (r EachRule) ValidateWithContext(ctx context.Context, value interface{}) er
 				err = ValidateWithContext(ctx, val, r.rules...)
 			}
 			if err != nil {
+				if errs == nil {
+					errs = Errors{}
+				}
 				errs[strconv.Itoa(i)] = err
 			}
 		}
