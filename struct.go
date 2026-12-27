@@ -79,7 +79,7 @@ func ValidateStructWithContext(ctx context.Context, structPtr interface{}, field
 	}
 	value = value.Elem()
 
-	errs := Errors{}
+	var errs Errors
 
 	for i, fr := range fields {
 		fv := reflect.ValueOf(fr.fieldPtr)
@@ -99,21 +99,25 @@ func ValidateStructWithContext(ctx context.Context, structPtr interface{}, field
 		} else {
 			err = ValidateWithContext(ctx, fv.Elem().Interface(), fr.rules...)
 		}
-		if err != nil {
-			if ie, ok := err.(InternalError); ok && ie.InternalError() != nil {
-				return err
-			}
-			if ft.Anonymous {
-				// merge errors from anonymous struct field
-				if es, ok := err.(Errors); ok {
-					for name, value := range es {
-						errs[name] = value
-					}
-					continue
-				}
-			}
-			errs[getErrorFieldName(ft)] = err
+		if err == nil {
+			continue
 		}
+		if ie, ok := err.(InternalError); ok && ie.InternalError() != nil {
+			return err
+		}
+		if errs == nil {
+			errs = Errors{}
+		}
+		if ft.Anonymous {
+			// merge errors from anonymous struct field
+			if es, ok := err.(Errors); ok {
+				for name, value := range es {
+					errs[name] = value
+				}
+				continue
+			}
+		}
+		errs[getErrorFieldName(ft)] = err
 	}
 
 	if len(errs) > 0 {
