@@ -413,7 +413,7 @@ func isEnvVar(value string) bool {
 // isMIMEType reports whether value is a type/subtype media type with optional parameters.
 // reMIMEType checks the grammar, which mime.ParseMediaType is more lenient about: it accepts a bare
 // token such as "attachment", whitespace around "=", a trailing ";" and surrounding whitespace.
-// mime.ParseMediaType then rejects what a regular expression cannot see, such as a duplicate parameter.
+// mime.ParseMediaType then rejects what a regular expression cannot see, such as a conflicting duplicate parameter.
 func isMIMEType(value string) bool {
 	if !reMIMEType.MatchString(value) {
 		return false
