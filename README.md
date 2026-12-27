@@ -900,6 +900,9 @@ The following rules are provided in the `validation` package:
 * `Skip`: this is a special rule used to indicate that all rules following it should be skipped (including the nested ones).
 * `MultipleOf`: checks if the value is a multiple of the specified range.
 * `Each(rules ...Rule)`: checks the elements within an iterable (map/slice/array) with other rules.
+* `EachUntilFirstError(rules ...Rule)`: same as `Each`, but stops at the first element that has a validation error.
+* `Map(keys ...*KeyRules)`: checks the keys and values of a map with the rules given by `Key()`. Keys without a `Key()` are
+  reported as errors; use `DynamicMap(keys ...*KeyRules)` to allow them (see [Validating a Map](#validating-a-map)).
 * `When(condition, rules ...Rule)`: validates with the specified rules only when the condition is true.
 * `Else(rules ...Rule)`: must be used with `When(condition, rules ...Rule)`, validates with the specified rules only when the condition is false.
 
@@ -949,6 +952,7 @@ Below is the whole list of the rules provided by the `is` package:
 * `E164`: validates if a string is a valid E164 phone number (+19251232233)
 * `CountryCode2`: validates if a string is a valid ISO3166 Alpha 2 country code
 * `CountryCode3`: validates if a string is a valid ISO3166 Alpha 3 country code
+* `CurrencyCode`: validates if a string is a valid, currently active ISO 4217 currency code
 * `DialString`: validates if a string is a valid dial string that can be passed to Dial()
 * `MAC`: validates if a string is a MAC address
 * `IP`: validates if a string is a valid IP address (either version 4 or 6)
@@ -964,6 +968,7 @@ Below is the whole list of the rules provided by the `is` package:
 * `Longitude`: validates if a string or a number is a valid longitude, in the range [-180, 180] (strings in decimal degrees)
 * `SSN`: validates if a string is a social security number (SSN)
 * `Semver`: validates if a string is a valid semantic version
+* `Origin`: validates if a string is a valid `http` or `https` origin: scheme, host and optional port, with no path (e.g. `https://example.com:8080`)
 * `EnvVar`: validates if a string is a valid POSIX environment variable name (letters, digits and `_`, not starting with a digit)
 * `MIMEType`: validates if a string is a valid MIME type, with optional parameters (e.g. `text/html; charset=utf-8`)
 
