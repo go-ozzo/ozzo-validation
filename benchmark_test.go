@@ -160,3 +160,19 @@ func BenchmarkEachUntilFirstError_100Items(b *testing.B) {
 		Validate(items, EachUntilFirstError(Required))
 	}
 }
+
+func BenchmarkStringMembership(b *testing.B) {
+	codes := []interface{}{"AU", "BE", "CA", "CH", "DE", "ES", "FR", "GB", "IT", "JP", "NL", "US"}
+	b.Run("In", func(b *testing.B) {
+		rule := In(codes...)
+		for i := 0; i < b.N; i++ {
+			_ = rule.Validate("NL")
+		}
+	})
+	b.Run("NotIn", func(b *testing.B) {
+		rule := NotIn(codes...)
+		for i := 0; i < b.N; i++ {
+			_ = rule.Validate("NZ")
+		}
+	})
+}

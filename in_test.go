@@ -55,3 +55,20 @@ func TestInRule_ErrorObject(t *testing.T) {
 	assert.Equal(t, err.Code(), r.err.Code())
 	assert.Equal(t, err.Message(), r.err.Message())
 }
+
+func TestStringMembership(t *testing.T) {
+	type code string
+	country := "CA"
+	values := []interface{}{[]byte("US"), code("US"), "CA"}
+	in, notIn := In(values...), NotIn(values...)
+	assert.NoError(t, in.Validate(&country))
+	assert.Error(t, notIn.Validate(&country))
+	assert.Error(t, in.Validate("US"))
+	assert.NoError(t, notIn.Validate("US"))
+	assert.NoError(t, in.Validate(code("US")))
+	assert.Error(t, notIn.Validate([]byte("US")))
+
+	values[2] = "US"
+	assert.NoError(t, in.Validate("US"))
+	assert.Error(t, notIn.Validate("US"))
+}

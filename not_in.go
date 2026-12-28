@@ -4,15 +4,11 @@
 
 package validation
 
-import (
-	"reflect"
-)
-
 // ErrNotInInvalid is the error that returns when a value is in a list.
 var ErrNotInInvalid = NewError("validation_not_in_invalid", "must not be in list")
 
 // NotIn returns a validation rule that checks if a value is absent from the given list of values.
-// reflect.DeepEqual() will be used to determine if two values are equal.
+// Values are compared using the equality semantics of reflect.DeepEqual().
 // For more details please refer to https://golang.org/pkg/reflect/#DeepEqual
 // An empty value is considered valid. Use the Required rule to make sure a value is not empty.
 func NotIn(values ...interface{}) NotInRule {
@@ -38,10 +34,8 @@ func (r NotInRule) Validate(value interface{}) error {
 		return nil
 	}
 
-	for _, e := range r.elements {
-		if reflect.DeepEqual(e, value) { // mirror In: == panics on uncomparable kinds such as []byte
-			return r.err
-		}
+	if containsValue(r.elements, value) {
+		return r.err
 	}
 	return nil
 }

@@ -12,7 +12,7 @@ import (
 var ErrInInvalid = NewError("validation_in_invalid", "must be a valid value")
 
 // In returns a validation rule that checks if a value can be found in the given list of values.
-// reflect.DeepEqual() will be used to determine if two values are equal.
+// Values are compared using the equality semantics of reflect.DeepEqual().
 // For more details please refer to https://golang.org/pkg/reflect/#DeepEqual
 // An empty value is considered valid. Use the Required rule to make sure a value is not empty.
 func In(values ...interface{}) InRule {
@@ -38,13 +38,28 @@ func (r InRule) Validate(value interface{}) error {
 		return nil
 	}
 
-	for _, e := range r.elements {
-		if reflect.DeepEqual(e, value) {
-			return nil
+	if containsValue(r.elements, value) {
+		return nil
+	}
+	return r.err
+}
+
+func containsValue(elements []interface{}, value interface{}) bool {
+	// DeepEqual only matches a string with another string of the same type.
+	if s, ok := value.(string); ok {
+		for _, elem := range elements {
+			if candidate, ok := elem.(string); ok && candidate == s {
+				return true
+			}
+		}
+		return false
+	}
+	for _, elem := range elements {
+		if reflect.DeepEqual(elem, value) {
+			return true
 		}
 	}
-
-	return r.err
+	return false
 }
 
 // Error sets the error message for the rule.
