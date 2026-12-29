@@ -136,25 +136,23 @@ func Field(fieldPtr interface{}, rules ...Rule) *FieldRules {
 // If found, the field info will be returned. Otherwise, nil will be returned.
 func findStructField(structValue reflect.Value, fieldValue reflect.Value) *reflect.StructField {
 	ptr := fieldValue.Pointer()
+	structType := structValue.Type()
 	for i := structValue.NumField() - 1; i >= 0; i-- {
-		sf := structValue.Type().Field(i)
-		if ptr == structValue.Field(i).UnsafeAddr() {
-			// do additional type comparison because it's possible that the address of
-			// an embedded struct is the same as the first field of the embedded struct
-			if sf.Type == fieldValue.Elem().Type() {
-				return &sf
-			}
+		fi := structValue.Field(i)
+		// do additional type comparison because it's possible that the address of
+		// an embedded struct is the same as the first field of the embedded struct
+		if ptr == fi.UnsafeAddr() && fi.Type() == fieldValue.Elem().Type() {
+			sf := structType.Field(i)
+			return &sf
 		}
-		if sf.Anonymous {
-			// delve into anonymous struct to look for the field
-			fi := structValue.Field(i)
-			if sf.Type.Kind() == reflect.Ptr {
-				fi = fi.Elem()
-			}
-			if fi.Kind() == reflect.Struct {
-				if f := findStructField(fi, fieldValue); f != nil {
-					return f
-				}
+		if fi.Kind() == reflect.Ptr {
+			fi = fi.Elem()
+		}
+		// delve into anonymous struct to look for the field;
+		// structType.Field may allocate, so it is called only for structs and pointers to structs
+		if fi.Kind() == reflect.Struct && structType.Field(i).Anonymous {
+			if f := findStructField(fi, fieldValue); f != nil {
+				return f
 			}
 		}
 	}

@@ -63,6 +63,66 @@ func TestFindStructField(t *testing.T) {
 	assert.NotNil(t, findStructField(v3, reflect.ValueOf(&s3.Field21)))
 }
 
+type embeddedBase struct {
+	ID   int
+	Code string `json:"code"`
+}
+
+type embeddedMiddle struct {
+	*embeddedBase
+	Note string
+}
+
+type embeddedOuter struct {
+	Name  string
+	Other *embeddedBase
+	embeddedMiddle
+}
+
+func TestFindStructField_EmbeddedPointer(t *testing.T) {
+	s := embeddedOuter{
+		Other:          &embeddedBase{},
+		embeddedMiddle: embeddedMiddle{embeddedBase: &embeddedBase{}},
+	}
+	v := reflect.ValueOf(&s).Elem()
+
+	// a pointer-embedded struct inside a value-embedded one
+	sf := findStructField(v, reflect.ValueOf(&s.Code))
+	if assert.NotNil(t, sf) {
+		assert.Equal(t, "code", getErrorFieldName(sf))
+	}
+	// the embedded pointer itself
+	sf = findStructField(v, reflect.ValueOf(&s.embeddedBase))
+	if assert.NotNil(t, sf) {
+		assert.Equal(t, "embeddedBase", sf.Name)
+		assert.True(t, sf.Anonymous)
+	}
+	// the fields of a named pointer field are not promoted
+	assert.Nil(t, findStructField(v, reflect.ValueOf(&s.Other.Code)))
+
+	// a nil embedded pointer has no fields to look in
+	s.embeddedBase = nil
+	assert.Nil(t, findStructField(v, reflect.ValueOf(&s.Other.Code)))
+	assert.NotNil(t, findStructField(v, reflect.ValueOf(&s.Name)))
+}
+
+func BenchmarkValidateStruct_EmbeddedPointer(b *testing.B) {
+	type Address struct {
+		Street, City, State, Zip string
+	}
+	type customer struct {
+		*Address
+		Name, Email, Phone string
+		Age                int
+	}
+	c := customer{Address: &Address{Street: "1 Main St", City: "Springfield"}}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		_ = ValidateStruct(&c, Field(&c.Street, Required), Field(&c.City, Required))
+	}
+}
+
 func TestValidateStruct(t *testing.T) {
 	var m0 *Model1
 	m1 := Model1{A: "abc", B: "xyz", c: "abc", G: "xyz", H: []string{"abc", "abc"}, I: map[string]string{"foo": "abc"}}
