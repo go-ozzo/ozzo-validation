@@ -33,7 +33,7 @@ func (r MatchRule) Validate(value interface{}) error {
 	if tooDeep {
 		return errDerefDepthExceeded
 	}
-	if isNil || IsEmpty(value) {
+	if isNil {
 		return nil
 	}
 
@@ -41,6 +41,9 @@ func (r MatchRule) Validate(value interface{}) error {
 	if isString && (str == "" || r.re.MatchString(str)) {
 		return nil
 	} else if isBytes && (len(bs) == 0 || r.re.Match(bs)) {
+		return nil
+	}
+	if !isString && !isBytes && IsEmpty(value) {
 		return nil
 	}
 	return r.err
