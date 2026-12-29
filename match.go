@@ -43,6 +43,9 @@ func (r MatchRule) Validate(value interface{}) error {
 	} else if isBytes && (len(bs) == 0 || r.re.Match(bs)) {
 		return nil
 	}
+	if !isString && !isBytes && IsEmpty(value) {
+		return nil
+	}
 	return r.err
 }
 

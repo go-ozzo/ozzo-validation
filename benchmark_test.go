@@ -108,6 +108,15 @@ func BenchmarkValidateSimpleValue(b *testing.B) {
 	}
 }
 
+func BenchmarkMatch(b *testing.B) {
+	rule := Match(benchZipRegex)
+
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		rule.Validate("12345")
+	}
+}
+
 func BenchmarkValidateWithConditional(b *testing.B) {
 	s := benchStruct{
 		Name:  "John",
