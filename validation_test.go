@@ -7,6 +7,7 @@ package validation
 import (
 	"context"
 	"errors"
+	"math"
 	"strings"
 	"testing"
 
@@ -45,6 +46,8 @@ func TestValidate(t *testing.T) {
 		{"t11", ptr, "", ""},
 		{"t12", noCtx, "called validate", "called validate"},
 		{"t13", withCtx, "must be abc", "must be abc with context"},
+		{"valid value under NaN key", map[float64]StringValidateContext{math.NaN(): "abc"}, "", ""},
+		{"invalid value under NaN key", map[float64]StringValidateContext{math.NaN(): "xyz"}, "NaN: must be abc.", "NaN: must be abc with context."},
 	}
 	for _, test := range tests {
 		err := Validate(test.value)

@@ -40,8 +40,9 @@ func (r EachUntilFirstErrorRule) ValidateWithContext(ctx context.Context, value 
 	v := reflect.ValueOf(value)
 	switch v.Kind() {
 	case reflect.Map:
-		for _, k := range v.MapKeys() {
-			val := getIterableInterface(v.MapIndex(k))
+		iter := v.MapRange()
+		for iter.Next() {
+			val := getIterableInterface(iter.Value())
 			var err error
 			if ctx == nil {
 				err = Validate(val, r.rules...)
@@ -49,7 +50,7 @@ func (r EachUntilFirstErrorRule) ValidateWithContext(ctx context.Context, value 
 				err = ValidateWithContext(ctx, val, r.rules...)
 			}
 			if err != nil {
-				errs[getIterableString(k)] = err
+				errs[getIterableString(iter.Key())] = err
 				break
 			}
 		}

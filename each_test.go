@@ -3,6 +3,7 @@ package validation
 import (
 	"context"
 	"errors"
+	"math"
 	"strings"
 	"testing"
 )
@@ -32,6 +33,8 @@ func TestEach(t *testing.T) {
 		{"t12", []interface{}{struct{ foo string }{"foo"}}, ""},
 		{"t13", []interface{}{nil, a}, "0: cannot be blank; 1: cannot be blank."},
 		{"t14", []interface{}{c0, c1, f}, "0: cannot be blank."},
+		{"valid value under NaN key", map[float64]string{math.NaN(): "ok"}, ""},
+		{"invalid value under NaN key", map[float64]string{math.NaN(): ""}, "NaN: cannot be blank."},
 	}
 
 	for _, test := range tests {
