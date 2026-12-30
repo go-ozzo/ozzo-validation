@@ -2,6 +2,7 @@ package validation
 
 import (
 	"context"
+	"math"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -30,6 +31,8 @@ func TestEachUntilFirstError(t *testing.T) {
 		{"t12", []interface{}{struct{ foo string }{"foo"}}, ""},
 		{"t13", []interface{}{nil, a}, "0: cannot be blank."},
 		{"t14", []interface{}{c0, c1, f}, "0: cannot be blank."},
+		{"valid value under NaN key", map[float64]string{math.NaN(): "ok"}, ""},
+		{"invalid value under NaN key", map[float64]string{math.NaN(): ""}, "NaN: cannot be blank."},
 	}
 
 	for _, test := range tests {
