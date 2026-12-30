@@ -7,11 +7,21 @@ package validation
 import (
 	"context"
 	"errors"
+	"math"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 )
+
+func TestValidateMapWithNaNKey(t *testing.T) {
+	// NaN is a valid map key, but looking it up again never finds the entry.
+	values := map[float64]StringValidateContext{1: "abc", math.NaN(): "xyz"}
+	assert.EqualError(t, Validate(values), "NaN: must be abc.")
+	assert.EqualError(t, ValidateWithContext(context.Background(), values), "NaN: must be abc with context.")
+	assert.EqualError(t, Each(Required).Validate(values), "NaN: must be abc.")
+	assert.EqualError(t, EachUntilFirstError(Required).Validate(values), "NaN: must be abc.")
+}
 
 func TestValidate(t *testing.T) {
 	slice := []String123{String123("abc"), String123("123"), String123("xyz")}

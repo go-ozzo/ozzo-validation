@@ -203,10 +203,10 @@ func validateValueWithContext(ctx context.Context, value interface{}) error {
 // validateMap validates a map of validatable elements
 func validateMap(rv reflect.Value) error {
 	errs := Errors{}
-	for _, key := range rv.MapKeys() {
-		if mv := rv.MapIndex(key).Interface(); mv != nil {
+	for iter := rv.MapRange(); iter.Next(); {
+		if mv := iter.Value().Interface(); mv != nil {
 			if err := mv.(Validatable).Validate(); err != nil {
-				errs[fmt.Sprintf("%v", key.Interface())] = err
+				errs[fmt.Sprintf("%v", iter.Key().Interface())] = err
 			}
 		}
 	}
@@ -219,10 +219,10 @@ func validateMap(rv reflect.Value) error {
 // validateMapWithContext validates a map of validatable elements with the given context.
 func validateMapWithContext(ctx context.Context, rv reflect.Value) error {
 	errs := Errors{}
-	for _, key := range rv.MapKeys() {
-		if mv := rv.MapIndex(key).Interface(); mv != nil {
+	for iter := rv.MapRange(); iter.Next(); {
+		if mv := iter.Value().Interface(); mv != nil {
 			if err := mv.(ValidatableWithContext).ValidateWithContext(ctx); err != nil {
-				errs[fmt.Sprintf("%v", key.Interface())] = err
+				errs[fmt.Sprintf("%v", iter.Key().Interface())] = err
 			}
 		}
 	}

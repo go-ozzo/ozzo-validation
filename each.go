@@ -38,8 +38,8 @@ func (r EachRule) ValidateWithContext(ctx context.Context, value interface{}) er
 	v := reflect.ValueOf(value)
 	switch v.Kind() {
 	case reflect.Map:
-		for _, k := range v.MapKeys() {
-			val := getIterableInterface(v.MapIndex(k))
+		for iter := v.MapRange(); iter.Next(); {
+			val := getIterableInterface(iter.Value())
 			var err error
 			if ctx == nil {
 				err = Validate(val, r.rules...)
@@ -47,7 +47,7 @@ func (r EachRule) ValidateWithContext(ctx context.Context, value interface{}) er
 				err = ValidateWithContext(ctx, val, r.rules...)
 			}
 			if err != nil {
-				errs[getIterableString(k)] = err
+				errs[getIterableString(iter.Key())] = err
 			}
 		}
 	case reflect.Slice, reflect.Array:
