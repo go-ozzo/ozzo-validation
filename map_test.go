@@ -190,3 +190,39 @@ func TestMapInterfaceKeys(t *testing.T) {
 	err = Validate(m, DynamicMap(Key(holder{v: []int{1}}, Required)))
 	assert.EqualError(t, err, "{[1]}: key not the correct type.")
 }
+
+func TestMapNilPointer(t *testing.T) {
+	type customMap map[string]string
+	var nilMapPtr *map[string]interface{}
+	var nilCustomMapPtr *customMap
+	var nilIntPtr *int
+	var nilPtrToMapPtr **map[string]interface{}
+	rules := []*KeyRules{Key("A", Required)}
+
+	for _, test := range []struct {
+		tag   string
+		model interface{}
+		err   string
+	}{
+		{"nil pointer to map", nilMapPtr, ""},
+		{"nil pointer to named map", nilCustomMapPtr, ""},
+		{"nil pointer to int", nilIntPtr, ErrNotMap.Error()},
+		{"nil pointer to map pointer", nilPtrToMapPtr, ErrNotMap.Error()},
+	} {
+		assertError(t, test.err, Validate(test.model, Map(rules...)), test.tag+" Map")
+		assertError(t, test.err, ValidateWithContext(context.Background(), test.model, Map(rules...)), test.tag+" Map ctx")
+		assertError(t, test.err, Validate(test.model, DynamicMap(rules...)), test.tag+" DynamicMap")
+	}
+
+	// an optional nil *map field must not abort ValidateStruct with ErrNotMap
+	type payload struct {
+		Meta *map[string]string
+		Name string
+	}
+	p := payload{}
+	err := ValidateStruct(&p,
+		Field(&p.Meta, Map(Key("k", Required))),
+		Field(&p.Name, Required),
+	)
+	assert.EqualError(t, err, "Name: cannot be blank.")
+}
