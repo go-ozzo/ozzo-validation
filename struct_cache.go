@@ -57,7 +57,7 @@ func findStructFieldCached(structValue reflect.Value, fieldValue reflect.Value) 
 
 	entries := getFieldEntries(structValue.Type())
 
-	for i := range entries {
+	for i := len(entries) - 1; i >= 0; i-- {
 		if entries[i].offset == fieldOffset && entries[i].field.Type == fieldValue.Elem().Type() {
 			return &entries[i].field
 		}
