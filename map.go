@@ -135,6 +135,10 @@ func validateWithOptionalContext(ctx context.Context, value interface{}, rules .
 func (r MapRule) ValidateWithContext(ctx context.Context, m interface{}) error {
 	value := reflect.ValueOf(m)
 	if value.Kind() == reflect.Ptr {
+		if value.IsNil() && value.Type().Elem().Kind() == reflect.Map {
+			// treat a nil pointer to a map as valid
+			return nil
+		}
 		value = value.Elem()
 	}
 	if value.Kind() != reflect.Map {
