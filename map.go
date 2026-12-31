@@ -81,6 +81,8 @@ func (r MapRule) Validate(m interface{}) error {
 }
 
 // mapRuleKey returns an assignable, comparable map key, or an invalid Value.
+// A nil key becomes the zero value of kt when kt is a nilable key type
+// (interface, pointer, channel or unsafe pointer), so it matches a nil key in the map.
 func mapRuleKey(key interface{}, kt reflect.Type) reflect.Value {
 	kv := reflect.ValueOf(key)
 	if !kv.IsValid() {

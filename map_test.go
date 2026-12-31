@@ -202,6 +202,8 @@ func TestMapUnhashableKey(t *testing.T) {
 func TestMapNilKey(t *testing.T) {
 	assert.NoError(t, Validate(map[interface{}]string{nil: "abc"}, Map(Key(nil, Required))))
 	assert.NoError(t, Validate(map[*int]string{nil: "abc"}, Map(Key(nil, Required))))
+	assert.NoError(t, Validate(map[chan int]string{nil: "abc"}, Map(Key(nil, Required))))
+	assert.NoError(t, Validate(&map[interface{}]string{nil: "abc"}, Map(Key(nil, Required))))
 	assert.EqualError(t, Validate(map[interface{}]string{}, Map(Key(nil))), "<nil>: required key is missing.")
 	assert.NoError(t, Validate(map[interface{}]string{}, Map(OptionalKey(nil))))
 	assert.EqualError(t, Validate(map[string]string{}, Map(Key(nil))), "<nil>: key not the correct type.")
