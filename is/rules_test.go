@@ -5,6 +5,7 @@
 package is
 
 import (
+	"encoding/json"
 	"math"
 	"strings"
 	"testing"
@@ -13,6 +14,11 @@ import (
 	"github.com/go-ozzo/ozzo-validation/v4"
 	"github.com/stretchr/testify/assert"
 )
+
+func TestJSONRawMessage(t *testing.T) {
+	assert.NoError(t, JSON.Validate(json.RawMessage("{\"id\":1}")))
+	assert.Equal(t, ErrJSON, JSON.Validate(json.RawMessage("{\"id\":}")))
+}
 
 func TestAll(t *testing.T) {
 	domainLabel := strings.Repeat("a", 63)
