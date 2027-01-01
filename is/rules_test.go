@@ -55,7 +55,7 @@ func TestAll(t *testing.T) {
 		{"Port", Port, "123", "99999", "must be a valid port number"},
 		{"Latitude", Latitude, "23.123", "100", "must be a valid latitude"},
 		{"Longitude", Longitude, "123.123", "abc", "must be a valid longitude"},
-		{"SSN", SSN, "100-00-1000", "100-0001000", "must be a valid social security number"},
+		{"SSN", SSN, "100-01-1000", "100-0011000", "must be a valid social security number"},
 		{"Semver", Semver, "1.0.0", "1.0.0.0", "must be a valid semantic version"},
 		{"ISBN", ISBN, "1-61729-085-8", "1-61729-085-81", "must be a valid ISBN"},
 		{"ISBN10", ISBN10, "1-61729-085-8", "1-61729-085-81", "must be a valid ISBN-10"},
@@ -163,6 +163,20 @@ func TestCurrencyCode_ISO4217(t *testing.T) {
 	for _, test := range tests {
 		err := CurrencyCode.Validate(test.value)
 		assertError(t, test.err, err, test.tag)
+	}
+}
+
+func TestSSN_Unassigned(t *testing.T) {
+	for _, value := range []string{"001-01-0001", "665-12-3456", "667-12-3456", "899-99-9999", "123 45 6789"} {
+		assert.NoError(t, validation.Validate(value, SSN), value)
+	}
+	for _, value := range []string{
+		"000-12-3456", "666-12-3456", "900-12-3456", "999-12-3456", // area
+		"123-00-6789", // group
+		"123-45-0000", // serial
+		"000 12 3456",
+	} {
+		assert.EqualError(t, validation.Validate(value, SSN), "must be a valid social security number", value)
 	}
 }
 

@@ -253,8 +253,9 @@ var (
 	// in decimal degrees (e.g. "-122.4"; no exponent, hex, NaN or Inf), or a finite number of an int, uint
 	// or float type.
 	Longitude = validation.NewStringRuleWithError(isLongitude, ErrLongitude).AllowNumber(inCoordinateRange(180))
-	// SSN validates if a string is a social security number (SSN)
-	SSN = validation.NewStringRuleWithError(govalidator.IsSSN, ErrSSN)
+	// SSN validates if a string is a social security number (SSN). Numbers that are never assigned are rejected:
+	// area 000, 666 or 900-999, group 00 and serial 0000.
+	SSN = validation.NewStringRuleWithError(isSSN, ErrSSN)
 	// Semver validates if a string is a valid semantic version
 	Semver = validation.NewStringRuleWithError(govalidator.IsSemver, ErrSemver)
 	// Origin validates if a string is valid origin. A port, if present, must be in 0-65535.
@@ -420,6 +421,16 @@ func isMIMEType(value string) bool {
 	}
 	_, _, err := mime.ParseMediaType(value)
 	return err == nil
+}
+
+// isSSN reports whether value is a social security number that can be assigned.
+// govalidator.IsSSN checks the AAA-GG-SSSS form only.
+func isSSN(value string) bool {
+	if !govalidator.IsSSN(value) {
+		return false
+	}
+	area, group, serial := value[:3], value[4:6], value[7:]
+	return area != "000" && area != "666" && area < "900" && group != "00" && serial != "0000"
 }
 
 func isLatitude(value string) bool {
