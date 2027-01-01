@@ -230,7 +230,7 @@ var (
 	// IP validates if a string is a valid IP address (either version 4 or 6)
 	IP = validation.NewStringRuleWithError(govalidator.IsIP, ErrIP)
 	// IPv4 validates if a string is a valid version 4 IP address
-	IPv4 = validation.NewStringRuleWithError(govalidator.IsIPv4, ErrIPv4)
+	IPv4 = validation.NewStringRuleWithError(isIPv4, ErrIPv4)
 	// IPv6 validates if a string is a valid version 6 IP address
 	IPv6 = validation.NewStringRuleWithError(govalidator.IsIPv6, ErrIPv6)
 	// Subdomain validates if a string is valid subdomain
@@ -358,6 +358,12 @@ func isE164Number(value string) bool {
 
 func isSubdomain(value string) bool {
 	return reSubdomain.MatchString(value)
+}
+
+// isIPv4 reports whether value is an IPv4 address in dotted decimal form.
+// govalidator.IsIPv4 looks for a dot only, so IPv6 addresses such as "::ffff:192.0.2.1" would pass it.
+func isIPv4(value string) bool {
+	return govalidator.IsIPv4(value) && !strings.Contains(value, ":")
 }
 
 func isDomain(value string) bool {
