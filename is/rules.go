@@ -193,8 +193,8 @@ var (
 	CreditCard = validation.NewStringRuleWithError(govalidator.IsCreditCard, ErrCreditCard)
 	// ISBN10 validates if a string is an ISBN version 10
 	ISBN10 = validation.NewStringRuleWithError(govalidator.IsISBN10, ErrISBN10)
-	// ISBN13 validates if a string is an ISBN version 13
-	ISBN13 = validation.NewStringRuleWithError(govalidator.IsISBN13, ErrISBN13)
+	// ISBN13 validates if a string is an ISBN version 13, which starts with 978 or 979
+	ISBN13 = validation.NewStringRuleWithError(isISBN13, ErrISBN13)
 	// ISBN validates if a string is an ISBN (either version 10 or 13)
 	ISBN = validation.NewStringRuleWithError(isISBN, ErrISBN)
 	// JSON validates if a string is in valid JSON format
@@ -309,7 +309,20 @@ var (
 )
 
 func isISBN(value string) bool {
-	return govalidator.IsISBN(value, 10) || govalidator.IsISBN(value, 13)
+	return govalidator.IsISBN(value, 10) || isISBN13(value)
+}
+
+// isbnSeparators removes what govalidator.IsISBN ignores: whitespace and hyphens.
+var isbnSeparators = regexp.MustCompile(`[\s-]+`)
+
+// isISBN13 reports whether value is an ISBN-13. govalidator.IsISBN checks the digits and the check digit
+// only, so any EAN-13 barcode would pass it.
+func isISBN13(value string) bool {
+	if !govalidator.IsISBN(value, 13) {
+		return false
+	}
+	digits := isbnSeparators.ReplaceAllString(value, "")
+	return strings.HasPrefix(digits, "978") || strings.HasPrefix(digits, "979")
 }
 
 func isDigit(value string) bool {

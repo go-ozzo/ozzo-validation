@@ -277,6 +277,18 @@ func TestLatitudeLongitude_CustomErrorKeepsNumbers(t *testing.T) {
 	assert.EqualError(t, Longitude.Validate(degrees(181)), "must be a valid longitude", "named float type")
 }
 
+func TestISBN13_Prefix(t *testing.T) {
+	for _, value := range []string{"9783161484100", "978-3-16-148410-0", "97 8-3161484100", "979-10-90636-07-1"} {
+		assert.NoError(t, validation.Validate(value, ISBN13), value)
+		assert.NoError(t, validation.Validate(value, ISBN), value)
+	}
+	// EAN-13 barcodes of other products
+	for _, value := range []string{"4006381333931", "5901234123457", "400-6381-33393-1"} {
+		assert.EqualError(t, validation.Validate(value, ISBN13), "must be a valid ISBN-13", value)
+		assert.EqualError(t, validation.Validate(value, ISBN), "must be a valid ISBN", value)
+	}
+}
+
 // A port is in 0-65535. govalidator's URL rules and reOrigin only checked that a port has one
 // to five digits, so 65536 and 99999 were accepted (#247).
 func TestURLPortRange(t *testing.T) {
