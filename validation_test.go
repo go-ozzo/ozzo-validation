@@ -100,6 +100,22 @@ func TestValidateNilPointerElements(t *testing.T) {
 	assert.EqualError(t, err, "0: missing value.")
 }
 
+func TestValidateNilPointerWithCustomRule(t *testing.T) {
+	ctx := context.WithValue(context.Background(), key(1), "cfg_val")
+	calls := 0
+	allowNil := WithContext(func(got context.Context, value interface{}) error {
+		calls++
+		assert.Equal(t, "cfg_val", got.Value(key(1)))
+		assert.Nil(t, value)
+		return nil
+	})
+
+	// Each runs the explicit rule even though automatic validation skips the nil pointer.
+	err := ValidateWithContext(ctx, []*StringValidateContext{nil}, When(true, Each(allowNil)))
+	assert.NoError(t, err)
+	assert.Equal(t, 1, calls)
+}
+
 func stringEqual(str string) RuleFunc {
 	return func(value interface{}) error {
 		s, _ := value.(string)
