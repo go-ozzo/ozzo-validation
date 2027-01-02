@@ -141,6 +141,14 @@ func TestAll(t *testing.T) {
 	}
 }
 
+func TestIPv4_RejectsIPv6WithDots(t *testing.T) {
+	for _, value := range []string{"::ffff:192.0.2.1", "::192.0.2.1", "64:ff9b::192.0.2.33"} {
+		assert.EqualError(t, validation.Validate(value, IPv4), "must be a valid IPv4 address", value)
+		assert.NoError(t, validation.Validate(value, IPv6), value)
+		assert.NoError(t, validation.Validate(value, IP), value)
+	}
+}
+
 func TestCurrencyCode_ISO4217(t *testing.T) {
 	tests := []struct {
 		tag   string
