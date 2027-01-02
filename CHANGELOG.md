@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- Automatic validation of slices, arrays and maps now skips typed nil pointers, including those held in interfaces.
+  This avoids a panic for value receivers. A custom `Validate` method on a nil receiver is also skipped.
+  Use `Each(NotNil)` to reject nil elements
+  ([#272](https://github.com/go-ozzo/ozzo-validation/pull/272)).
+
 ## [4.7.0] - 2026-12-18
 
 ### Added

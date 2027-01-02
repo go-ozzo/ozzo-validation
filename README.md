@@ -481,6 +481,8 @@ a `validation.Skip` rule with the value being validated.
 
 When validating an iterable (map, slice, or array), whose element type implements the `validation.Validatable` interface,
 the `validation.Validate` method will call the `Validate` method of every non-nil element.
+This skips nil pointers, including those held in interfaces. A non-nil pointer to a zero value is still validated.
+To reject nil elements, use `validation.Each(validation.NotNil)`.
 The validation errors of the elements will be returned as `validation.Errors` which maps the keys of the
 invalid elements to their corresponding validation errors. For example,
 

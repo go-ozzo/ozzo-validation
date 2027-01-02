@@ -64,7 +64,7 @@ var (
 //  2. If the value being validated implements `Validatable`, call the value's `Validate()`.
 //     Return with the validation result.
 //  3. If the value being validated is a map/slice/array, and the element type implements `Validatable`,
-//     for each element call the element value's `Validate()`. Return with the validation result.
+//     call `Validate()` on each non-nil element. Return with the validation result.
 //
 // A pointer or interface is followed to the value it references, for at most 32
 // levels. A value nested more deeply, or one that refers back at itself, is not reached, so it
@@ -129,9 +129,9 @@ func validateValue(value interface{}) error {
 //  3. If the value being validated implements `Validatable`, call the value's `Validate()`
 //     and return with the validation result.
 //  4. If the value being validated is a map/slice/array, and the element type implements `ValidatableWithContext`,
-//     for each element call the element value's `ValidateWithContext()`. Return with the validation result.
+//     call `ValidateWithContext()` on each non-nil element. Return with the validation result.
 //  5. If the value being validated is a map/slice/array, and the element type implements `Validatable`,
-//     for each element call the element value's `Validate()`. Return with the validation result.
+//     call `Validate()` on each non-nil element. Return with the validation result.
 //
 // A pointer or interface is followed to the value it references, for at most 32
 // levels. A value nested more deeply, or one that refers back at itself, is not reached, so it
@@ -204,10 +204,8 @@ func validateValueWithContext(ctx context.Context, value interface{}) error {
 func validateMap(rv reflect.Value) error {
 	errs := Errors{}
 	for _, key := range rv.MapKeys() {
-		if mv := rv.MapIndex(key).Interface(); mv != nil {
-			if err := mv.(Validatable).Validate(); err != nil {
-				errs[fmt.Sprintf("%v", key.Interface())] = err
-			}
+		if err := validateValue(rv.MapIndex(key).Interface()); err != nil {
+			errs[fmt.Sprintf("%v", key.Interface())] = err
 		}
 	}
 	if len(errs) > 0 {
@@ -220,10 +218,8 @@ func validateMap(rv reflect.Value) error {
 func validateMapWithContext(ctx context.Context, rv reflect.Value) error {
 	errs := Errors{}
 	for _, key := range rv.MapKeys() {
-		if mv := rv.MapIndex(key).Interface(); mv != nil {
-			if err := mv.(ValidatableWithContext).ValidateWithContext(ctx); err != nil {
-				errs[fmt.Sprintf("%v", key.Interface())] = err
-			}
+		if err := validateValueWithContext(ctx, rv.MapIndex(key).Interface()); err != nil {
+			errs[fmt.Sprintf("%v", key.Interface())] = err
 		}
 	}
 	if len(errs) > 0 {
@@ -237,10 +233,8 @@ func validateSlice(rv reflect.Value) error {
 	errs := Errors{}
 	l := rv.Len()
 	for i := 0; i < l; i++ {
-		if ev := rv.Index(i).Interface(); ev != nil {
-			if err := ev.(Validatable).Validate(); err != nil {
-				errs[strconv.Itoa(i)] = err
-			}
+		if err := validateValue(rv.Index(i).Interface()); err != nil {
+			errs[strconv.Itoa(i)] = err
 		}
 	}
 	if len(errs) > 0 {
@@ -254,10 +248,8 @@ func validateSliceWithContext(ctx context.Context, rv reflect.Value) error {
 	errs := Errors{}
 	l := rv.Len()
 	for i := 0; i < l; i++ {
-		if ev := rv.Index(i).Interface(); ev != nil {
-			if err := ev.(ValidatableWithContext).ValidateWithContext(ctx); err != nil {
-				errs[strconv.Itoa(i)] = err
-			}
+		if err := validateValueWithContext(ctx, rv.Index(i).Interface()); err != nil {
+			errs[strconv.Itoa(i)] = err
 		}
 	}
 	if len(errs) > 0 {

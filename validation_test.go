@@ -78,6 +78,44 @@ func TestValidate(t *testing.T) {
 	assert.EqualError(t, err, "error xyz")
 }
 
+func TestValidateNilPointerElements(t *testing.T) {
+	ctx := context.Background()
+	var zero StringValidateContext
+	slice := []*StringValidateContext{nil, &zero}
+	m := map[string]*StringValidateContext{"missing": nil, "zero": &zero}
+
+	// A non-nil pointer to a zero value still runs the element's validator.
+	assert.EqualError(t, Validate(slice), "1: must be abc.")
+	assert.EqualError(t, ValidateWithContext(ctx, slice), "1: must be abc with context.")
+	assert.EqualError(t, Validate(m), "zero: must be abc.")
+	assert.EqualError(t, ValidateWithContext(ctx, m), "zero: must be abc with context.")
+
+	// An interface element can be nil or hold a typed nil pointer.
+	var missing *StringValidateContext
+	assert.NoError(t, Validate([2]Validatable{nil, missing}))
+	assert.NoError(t, ValidateWithContext(ctx, map[string]ValidatableWithContext{"a": nil, "b": missing}))
+
+	// Explicit rules can still reject nil elements.
+	err := Validate([]*StringValidateContext{nil}, Each(NotNil.Error("missing value")))
+	assert.EqualError(t, err, "0: missing value.")
+}
+
+func TestValidateNilPointerWithCustomRule(t *testing.T) {
+	ctx := context.WithValue(context.Background(), key(1), "cfg_val")
+	calls := 0
+	allowNil := WithContext(func(got context.Context, value interface{}) error {
+		calls++
+		assert.Equal(t, "cfg_val", got.Value(key(1)))
+		assert.Nil(t, value)
+		return nil
+	})
+
+	// Each runs the explicit rule even though automatic validation skips the nil pointer.
+	err := ValidateWithContext(ctx, []*StringValidateContext{nil}, When(true, Each(allowNil)))
+	assert.NoError(t, err)
+	assert.Equal(t, 1, calls)
+}
+
 func stringEqual(str string) RuleFunc {
 	return func(value interface{}) error {
 		s, _ := value.(string)
